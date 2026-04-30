@@ -1,0 +1,221 @@
+"""
+main.py — FastAPI backend del Grid Trading Bot
+"""
+import os
+import sys
+import logging
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+
+from fastapi import FastAPI, Depends, HTTPException
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from dotenv import load_dotenv
+from sqlalchemy.orm import Session
+
+load_dotenv()
+sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+
+from db.database import init_db, get_db, SessionLocal
+from db.models import BotState, GridConfig, GridOrder, BotLog
+from bot.grid_engine import GridEngine
+from bot.strategy import GridCalculator
+from bot.exchange_client import BinanceClient
+from api.auth import router as auth_router, get_current_user
+
+# Logging
+logging.basicConfig(
+    level=os.getenv("LOG_LEVEL", "INFO"),
+    format="%(asctime)s | %(levelname)-8s | [%(name)s] %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+logger = logging.getLogger("API_Main")
+
+# ── Instancia global del engine ─────────────────────────────────────
+engine = GridEngine()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    with SessionLocal() as db:
+        state = db.query(BotState).first()
+        if not state:
+            db.add(BotState())
+            db.commit()
+    logger.info("✅ Grid Trading Bot API iniciada.")
+    yield
+    if engine.running:
+        engine.stop()
+    logger.info("👋 API cerrada.")
+
+
+app = FastAPI(title="Grid Trading Bot — Binance", version="1.0.0", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.include_router(auth_router, prefix="/api")
+
+# Servir frontend estático
+FRONTEND_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "frontend")
+app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+
+
+@app.get("/")
+def serve_dashboard():
+    return FileResponse(os.path.join(FRONTEND_DIR, "index.html"))
+
+
+# ══════════════════════════════════════════════════════════════════════
+# SCHEMAS
+# ══════════════════════════════════════════════════════════════════════
+
+class GridStartRequest(BaseModel):
+    lower: float
+    upper: float
+    levels: int = 10
+    capital: float
+    pair: str = "BTCUSDT"
+
+
+class ModeRequest(BaseModel):
+    mode: str  # SIMULATION | REAL
+
+
+# ══════════════════════════════════════════════════════════════════════
+# ENDPOINTS
+# ══════════════════════════════════════════════════════════════════════
+
+@app.get("/api/status")
+def get_status(db: Session = Depends(get_db)):
+    """Estado actual del bot para el dashboard."""
+    state = db.query(BotState).first()
+    config = db.query(GridConfig).filter(GridConfig.is_active == True).first()
+    open_orders = db.query(GridOrder).filter(GridOrder.status == "OPEN").count()
+    filled_today = db.query(GridOrder).filter(
+        GridOrder.status == "FILLED",
+        GridOrder.filled_at >= datetime.now(timezone.utc).replace(hour=0, minute=0, second=0)
+    ).count()
+
+    # Precio actual
+    price = None
+    try:
+        client = BinanceClient(mode="SIMULATION")
+        price = client.get_current_price()
+    except Exception:
+        pass
+
+    return {
+        "bot_running": engine.running,
+        "mode": state.mode if state else "SIMULATION",
+        "status": state.status if state else "IDLE",
+        "current_price": price or (state.current_price if state else None),
+        "total_profit_usdt": round(state.total_profit_usdt, 4) if state else 0,
+        "daily_profit_usdt": round(state.daily_profit_usdt, 4) if state else 0,
+        "total_cycles": state.total_cycles if state else 0,
+        "open_orders_count": open_orders,
+        "filled_today": filled_today,
+        "last_tick": state.last_tick_at.isoformat() if state and state.last_tick_at else None,
+        "grid_config": {
+            "pair": config.pair,
+            "lower": config.lower_price,
+            "upper": config.upper_price,
+            "levels": config.levels,
+            "capital": config.capital_usdt,
+        } if config else None,
+    }
+
+
+@app.post("/api/grid/start")
+def start_grid(req: GridStartRequest, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    """Inicia el bot con la configuración de grid especificada."""
+    if engine.running:
+        raise HTTPException(400, detail="El bot ya está corriendo. Detenlo primero.")
+    try:
+        engine.start(
+            lower=req.lower,
+            upper=req.upper,
+            levels=req.levels,
+            capital=req.capital,
+            pair=req.pair,
+        )
+        state = db.query(BotState).first()
+        if state:
+            state.status = "RUNNING"
+            db.commit()
+        return {"ok": True, "message": f"Grid iniciado: ${req.lower:,.0f} → ${req.upper:,.0f}"}
+    except Exception as e:
+        raise HTTPException(500, detail=str(e))
+
+
+@app.post("/api/grid/stop")
+def stop_grid(user=Depends(get_current_user), db: Session = Depends(get_db)):
+    """Detiene el bot y cancela todas las órdenes."""
+    engine.stop()
+    state = db.query(BotState).first()
+    if state:
+        state.status = "IDLE"
+        db.commit()
+    return {"ok": True, "message": "Bot detenido y órdenes canceladas."}
+
+
+@app.post("/api/grid/emergency-stop")
+def emergency_stop(user=Depends(get_current_user)):
+    """Para el bot inmediatamente (panic button)."""
+    engine.emergency_stop()
+    return {"ok": True, "message": "🚨 Emergency stop ejecutado."}
+
+
+@app.post("/api/mode")
+def switch_mode(req: ModeRequest, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    """Cambia el modo SIMULATION ↔ REAL."""
+    if req.mode not in ("SIMULATION", "REAL"):
+        raise HTTPException(400, detail="Modo inválido. Usa SIMULATION o REAL.")
+    if engine.running:
+        raise HTTPException(400, detail="Detén el bot antes de cambiar el modo.")
+    engine.set_mode(req.mode)
+    state = db.query(BotState).first()
+    if state:
+        state.mode = req.mode
+        db.commit()
+    logger.warning(f"⚡ Modo cambiado a {req.mode}")
+    return {"ok": True, "mode": req.mode}
+
+
+@app.get("/api/orders")
+def get_orders(limit: int = 50, db: Session = Depends(get_db)):
+    """Últimas órdenes (abiertas y cerradas)."""
+    orders = db.query(GridOrder).order_by(GridOrder.created_at.desc()).limit(limit).all()
+    return [
+        {
+            "id": o.id,
+            "level": o.level_index,
+            "side": o.side,
+            "price": o.price,
+            "quantity": o.quantity,
+            "usdt_value": o.usdt_value,
+            "status": o.status,
+            "is_simulated": o.is_simulated,
+            "cycle_profit": o.cycle_profit_usdt,
+            "created_at": o.created_at.isoformat() if o.created_at else None,
+            "filled_at": o.filled_at.isoformat() if o.filled_at else None,
+        }
+        for o in orders
+    ]
+
+
+@app.get("/api/grid/preview")
+def preview_grid(lower: float, upper: float, levels: int = 10, capital: float = 100, pair: str = "BTCUSDT"):
+    """Vista previa del grid antes de iniciarlo (sin autenticación)."""
+    try:
+        calc = GridCalculator(lower, upper, levels, capital, pair)
+        client = BinanceClient(mode="SIMULATION")
+        price = client.get_current_price() or (lower + upper) / 2
+        return calc.build_grid_summary(price)
+    except Exception as e:
+        raise HTTPException(400, detail=str(e))
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "service": "Grid Trading Bot"}

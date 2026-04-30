@@ -1,0 +1,294 @@
+"""
+grid_engine.py
+==============
+Motor principal del Grid Trading Bot.
+Se ejecuta en un hilo separado y hace tick cada TICK_INTERVAL segundos.
+"""
+import os
+import time
+import logging
+import threading
+from datetime import datetime, timezone
+
+from db.database import SessionLocal
+from db.models import GridOrder, GridConfig, BotState, BotLog
+from bot.exchange_client import BinanceClient
+from bot.strategy import GridCalculator
+
+logger = logging.getLogger("GridEngine")
+
+
+class GridEngine:
+    """
+    Motor del grid trading. Ciclo de vida:
+    1. start() → inicializa el grid, coloca órdenes iniciales
+    2. _tick() → verifica órdenes FILLED, repone contrapartes, actualiza P&L
+    3. stop() → cancela todas las órdenes, limpia el estado
+    """
+
+    def __init__(self):
+        self.running = False
+        self._thread: threading.Thread | None = None
+        self.tick_interval = int(os.getenv("TICK_INTERVAL", "15"))
+        self.mode = os.getenv("BOT_MODE", "SIMULATION")
+
+        self.exchange = BinanceClient(mode=self.mode)
+        self.calculator: GridCalculator | None = None
+        self._sim_orders: dict = {}  # order_id → precio actual (para simulación)
+
+    # ------------------------------------------------------------------
+    # Control de ciclo de vida
+    # ------------------------------------------------------------------
+
+    def start(self, lower: float, upper: float, levels: int, capital: float, pair: str = "BTCUSDT"):
+        """Inicia el bot con la configuración del grid dada."""
+        if self.running:
+            logger.warning("El bot ya está corriendo.")
+            return
+
+        logger.info(f"🚀 Iniciando Grid Bot | {pair} | ${lower:,} → ${upper:,} | {levels} niveles")
+        self.calculator = GridCalculator(lower, upper, levels, capital, pair)
+
+        # Persistir configuración
+        with SessionLocal() as db:
+            db.query(GridConfig).update({"is_active": False})
+            config = GridConfig(
+                pair=pair, lower_price=lower, upper_price=upper,
+                levels=levels, capital_usdt=capital, mode=self.mode
+            )
+            db.add(config)
+            db.commit()
+            db.refresh(config)
+            self._config_id = config.id
+
+            # Iniciar estado del bot
+            state = db.query(BotState).first()
+            if not state:
+                state = BotState()
+                db.add(state)
+            state.status = "RUNNING"
+            state.mode = self.mode
+            state.started_at = datetime.now(timezone.utc)
+            state.total_cycles = 0
+            state.total_profit_usdt = 0.0
+            db.commit()
+
+        self._place_initial_orders()
+        self.running = True
+        self._thread = threading.Thread(target=self._run_loop, daemon=True)
+        self._thread.start()
+        logger.info("✅ Grid Engine iniciado.")
+
+    def stop(self):
+        """Detiene el bot y cancela todas las órdenes abiertas."""
+        if not self.running:
+            return
+        self.running = False
+        logger.warning("🛑 Deteniendo Grid Engine...")
+        self.exchange.cancel_all_orders()
+        with SessionLocal() as db:
+            db.query(GridOrder).filter(GridOrder.status == "OPEN").update({"status": "CANCELLED"})
+            state = db.query(BotState).first()
+            if state:
+                state.status = "IDLE"
+                state.open_orders_count = 0
+            db.commit()
+        logger.info("✅ Grid Engine detenido.")
+
+    def emergency_stop(self):
+        """Para el bot inmediatamente y cancela todo en el exchange."""
+        logger.warning("🚨 EMERGENCY STOP activado!")
+        self.stop()
+
+    # ------------------------------------------------------------------
+    # Órdenes iniciales
+    # ------------------------------------------------------------------
+
+    def _place_initial_orders(self):
+        """
+        Al iniciar el grid, coloca:
+        - Una orden de COMPRA en cada nivel por debajo del precio actual
+        - Una orden de VENTA en cada nivel por encima del precio actual
+        """
+        current_price = self.exchange.get_current_price()
+        if not current_price:
+            logger.error("❌ No se pudo obtener precio para colocar órdenes iniciales")
+            return
+
+        levels = self.calculator.get_price_levels()
+        logger.info(f"📊 Precio actual: ${current_price:,.2f} | Colocando {len(levels)} órdenes...")
+
+        with SessionLocal() as db:
+            for i, price in enumerate(levels):
+                side = "BUY" if price < current_price else "SELL"
+                if abs(price - current_price) < (self.calculator.step * 0.3):
+                    continue  # Saltamos el nivel más cercano al precio actual
+
+                qty = self.calculator.get_quantity_at_price(price)
+
+                if side == "BUY":
+                    resp = self.exchange.place_limit_buy(price, qty)
+                else:
+                    resp = self.exchange.place_limit_sell(price, qty)
+
+                if resp:
+                    order = GridOrder(
+                        grid_config_id=self._config_id,
+                        exchange_order_id=resp.get("orderId"),
+                        level_index=i,
+                        side=side,
+                        price=price,
+                        quantity=qty,
+                        usdt_value=round(price * qty, 4),
+                        status="OPEN",
+                        is_simulated=(self.mode == "SIMULATION"),
+                    )
+                    db.add(order)
+
+            db.commit()
+            open_count = db.query(GridOrder).filter(
+                GridOrder.grid_config_id == self._config_id,
+                GridOrder.status == "OPEN"
+            ).count()
+
+            state = db.query(BotState).first()
+            if state:
+                state.current_price = current_price
+                state.open_orders_count = open_count
+                db.commit()
+
+        logger.info(f"✅ {open_count} órdenes iniciales colocadas.")
+
+    # ------------------------------------------------------------------
+    # Loop principal
+    # ------------------------------------------------------------------
+
+    def _run_loop(self):
+        while self.running:
+            try:
+                self._tick()
+            except Exception as e:
+                logger.error(f"❌ Error en tick: {e}", exc_info=True)
+            time.sleep(self.tick_interval)
+
+    def _tick(self):
+        """Verificación periódica del estado de las órdenes."""
+        current_price = self.exchange.get_current_price()
+        if not current_price:
+            return
+
+        now = datetime.now(timezone.utc)
+
+        with SessionLocal() as db:
+            open_orders = db.query(GridOrder).filter(
+                GridOrder.grid_config_id == self._config_id,
+                GridOrder.status == "OPEN"
+            ).all()
+
+            filled_count = 0
+            profit_this_tick = 0.0
+
+            for order in open_orders:
+                filled = self._check_if_filled(order, current_price)
+                if not filled:
+                    continue
+
+                # Marcar como FILLED
+                order.status = "FILLED"
+                order.filled_at = now
+                filled_count += 1
+
+                # Colocar orden contraparte
+                if order.side == "BUY":
+                    # Se ejecutó una compra → colocar venta en el nivel superior
+                    sell_price = round(order.price + self.calculator.step, 2)
+                    if sell_price <= self.calculator.upper:
+                        resp = self.exchange.place_limit_sell(sell_price, order.quantity)
+                        if resp:
+                            new_order = GridOrder(
+                                grid_config_id=self._config_id,
+                                exchange_order_id=resp.get("orderId"),
+                                level_index=order.level_index + 1,
+                                side="SELL",
+                                price=sell_price,
+                                quantity=order.quantity,
+                                usdt_value=round(sell_price * order.quantity, 4),
+                                status="OPEN",
+                                is_simulated=(self.mode == "SIMULATION"),
+                                paired_order_id=order.id,
+                            )
+                            db.add(new_order)
+
+                else:  # SELL
+                    # Se ejecutó una venta → colocar compra en el nivel inferior
+                    buy_price = round(order.price - self.calculator.step, 2)
+                    if buy_price >= self.calculator.lower:
+                        qty = self.calculator.get_quantity_at_price(buy_price)
+                        cycle_profit = round((order.price - buy_price) * qty, 6)
+                        order.cycle_profit_usdt = cycle_profit
+                        profit_this_tick += cycle_profit
+
+                        resp = self.exchange.place_limit_buy(buy_price, qty)
+                        if resp:
+                            new_order = GridOrder(
+                                grid_config_id=self._config_id,
+                                exchange_order_id=resp.get("orderId"),
+                                level_index=order.level_index - 1,
+                                side="BUY",
+                                price=buy_price,
+                                quantity=qty,
+                                usdt_value=round(buy_price * qty, 4),
+                                status="OPEN",
+                                is_simulated=(self.mode == "SIMULATION"),
+                                paired_order_id=order.id,
+                            )
+                            db.add(new_order)
+
+            # Actualizar estado global
+            state = db.query(BotState).first()
+            if state:
+                state.current_price = current_price
+                state.last_tick_at = now
+                if profit_this_tick > 0:
+                    state.total_profit_usdt = round((state.total_profit_usdt or 0) + profit_this_tick, 6)
+                    state.daily_profit_usdt = round((state.daily_profit_usdt or 0) + profit_this_tick, 6)
+                    state.total_cycles = (state.total_cycles or 0) + filled_count
+                state.open_orders_count = db.query(GridOrder).filter(
+                    GridOrder.grid_config_id == self._config_id,
+                    GridOrder.status == "OPEN"
+                ).count()
+
+            db.commit()
+
+            if filled_count:
+                logger.info(
+                    f"[Tick] Precio: ${current_price:,.2f} | "
+                    f"FILLED: {filled_count} | Ganancia: +${profit_this_tick:.4f} USDT"
+                )
+            else:
+                logger.info(f"[Tick] Precio: ${current_price:,.2f} | Sin cambios")
+
+    def _check_if_filled(self, order: GridOrder, current_price: float) -> bool:
+        """
+        Determina si una orden fue ejecutada.
+        - En SIMULATION: simula que se ejecuta cuando el precio cruza el nivel
+        - En REAL: consulta a Binance el estado de la orden
+        """
+        if self.mode == "SIMULATION":
+            if order.side == "BUY" and current_price <= order.price:
+                return True
+            if order.side == "SELL" and current_price >= order.price:
+                return True
+            return False
+
+        # REAL: consultar Binance
+        status = self.exchange.get_order_status(order.exchange_order_id)
+        return status == "FILLED"
+
+    def set_mode(self, mode: str):
+        """Cambia el modo (solo si el bot está detenido)."""
+        if self.running:
+            raise RuntimeError("No se puede cambiar el modo mientras el bot está corriendo. Detenlo primero.")
+        self.mode = mode
+        self.exchange.set_mode(mode)
+        logger.warning(f"⚡ Modo cambiado a: {mode}")

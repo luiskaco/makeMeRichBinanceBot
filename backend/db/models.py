@@ -1,0 +1,86 @@
+"""
+models.py — Base de datos del Grid Trading Bot
+"""
+from datetime import datetime, timezone
+from sqlalchemy import Column, Integer, Float, String, Boolean, DateTime, Text
+from .database import Base
+
+
+def utcnow():
+    return datetime.now(timezone.utc)
+
+
+class GridConfig(Base):
+    """Configuración activa del grid. Solo debe existir 1 registro activo."""
+    __tablename__ = "grid_config"
+
+    id = Column(Integer, primary_key=True, index=True)
+    pair = Column(String, default="BTCUSDT")
+    lower_price = Column(Float, nullable=False)
+    upper_price = Column(Float, nullable=False)
+    levels = Column(Integer, nullable=False)
+    capital_usdt = Column(Float, nullable=False)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    mode = Column(String, default="SIMULATION")  # SIMULATION | REAL
+
+
+class GridOrder(Base):
+    """
+    Registro de cada orden del grid.
+    Una orden puede estar: PENDING (no colocada), OPEN (en Binance), FILLED, CANCELLED.
+    """
+    __tablename__ = "grid_orders"
+
+    id = Column(Integer, primary_key=True, index=True)
+    grid_config_id = Column(Integer, nullable=False)
+
+    # Identificación de la orden
+    exchange_order_id = Column(String, nullable=True)  # ID en Binance (None en simulación)
+    level_index = Column(Integer, nullable=False)       # Índice del nivel (0 = más bajo)
+    side = Column(String, nullable=False)               # BUY | SELL
+    price = Column(Float, nullable=False)               # Precio límite
+    quantity = Column(Float, nullable=False)            # Cantidad en BTC
+    usdt_value = Column(Float, nullable=False)          # Valor en USDT
+
+    # Estado
+    status = Column(String, default="OPEN")             # OPEN | FILLED | CANCELLED
+    is_simulated = Column(Boolean, default=True)
+
+    # Timestamps
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+    filled_at = Column(DateTime(timezone=True), nullable=True)
+    cancelled_at = Column(DateTime(timezone=True), nullable=True)
+
+    # P&L (se calcula cuando se cierra un ciclo: compra + venta)
+    cycle_profit_usdt = Column(Float, nullable=True)    # Ganancia del ciclo
+    paired_order_id = Column(Integer, nullable=True)    # ID del GridOrder contraparte
+
+
+class BotLog(Base):
+    """Log de eventos del bot para mostrar en el dashboard."""
+    __tablename__ = "bot_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    timestamp = Column(DateTime(timezone=True), default=utcnow)
+    level = Column(String, default="INFO")   # INFO | WARNING | ERROR
+    source = Column(String, default="Bot")
+    message = Column(Text, nullable=False)
+
+
+class BotState(Base):
+    """Estado global del bot (singleton — siempre 1 registro)."""
+    __tablename__ = "bot_state"
+
+    id = Column(Integer, primary_key=True, index=True)
+    mode = Column(String, default="SIMULATION")          # SIMULATION | REAL
+    status = Column(String, default="IDLE")              # IDLE | RUNNING | PAUSED | BLOCKED
+    current_price = Column(Float, nullable=True)
+    total_profit_usdt = Column(Float, default=0.0)
+    total_cycles = Column(Integer, default=0)            # Ciclos completados (buy + sell)
+    daily_profit_usdt = Column(Float, default=0.0)
+    open_orders_count = Column(Integer, default=0)
+    last_tick_at = Column(DateTime(timezone=True), nullable=True)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
