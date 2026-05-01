@@ -7,14 +7,17 @@
 <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <style>
   :root {
+    --bg-dark: #0f172a;
     --text-primary: #ffffff;
-    --text-secondary: rgba(255, 255, 255, 0.7);
-    --glass-bg: rgba(255, 255, 255, 0.04);
+    --text-secondary: rgba(255, 255, 255, 0.6);
+    --glass-bg: rgba(30, 41, 59, 0.5);
     --glass-border: rgba(255, 255, 255, 0.08);
     --glass-hover: rgba(255, 255, 255, 0.08);
-    --accent-blue: #60a5fa;
-    --accent-green: #34d399;
-    --accent-red: #fb7185;
+    --accent-blue: #38bdf8;
+    --accent-green: #10b981;
+    --accent-red: #f43f5e;
+    --accent-purple: #8b5cf6;
+    --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -55,17 +58,17 @@
   /* ── Elegant Glass Panels ── */
   .glass-panel {
     background: var(--glass-bg);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border: 1px solid var(--glass-border);
-    border-radius: 24px;
-    padding: 32px;
-    box-shadow: 0 4px 40px rgba(0, 0, 0, 0.2);
-    transition: all 0.4s ease;
+    border-radius: 20px;
+    padding: 24px;
+    box-shadow: var(--card-shadow);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
   .glass-panel:hover {
-    background: var(--glass-hover);
-    border-color: rgba(255,255,255,0.15);
+    border-color: rgba(255, 255, 255, 0.15);
+    transform: translateY(-2px);
   }
 
   /* ── Header ── */
@@ -115,11 +118,21 @@
   .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
   
   .stat-card {
-    display: flex; flex-direction: column; gap: 8px;
-    padding: 24px;
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 20px 24px;
+    position: relative;
+    overflow: hidden;
   }
-  .stat-label { font-size: 13px; font-weight: 400; color: var(--text-secondary); }
-  .stat-value { font-family: 'JetBrains Mono', monospace; font-size: 32px; font-weight: 500; }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%;
+    background: var(--accent-blue); opacity: 0.5;
+  }
+  .stat-card:nth-child(2)::before { background: var(--accent-green); }
+  .stat-card:nth-child(3)::before { background: var(--accent-purple); }
+  .stat-card:nth-child(4)::before { background: var(--accent-red); }
+
+  .stat-label { font-size: 12px; font-weight: 500; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+  .stat-value { font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 600; letter-spacing: -1px; }
   .stat-value.green { color: var(--accent-green); }
   .stat-value.red { color: var(--accent-red); }
   
@@ -208,9 +221,9 @@
   th { text-align: left; padding: 16px; font-size: 12px; font-weight: 400; color: var(--text-secondary); border-bottom: 1px solid var(--glass-border); position: sticky; top: 0; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(12px); z-index: 10; }
   td { padding: 16px; font-family: 'JetBrains Mono', monospace; font-size: 14px; border-bottom: 1px solid rgba(255,255,255,0.03); }
   
-  .badge { padding: 4px 10px; border-radius: 8px; font-size: 12px; font-family: 'Inter', sans-serif; font-weight: 500; }
-  .badge-buy { background: rgba(52, 211, 153, 0.15); color: var(--accent-green); }
-  .badge-sell { background: rgba(251, 113, 133, 0.15); color: var(--accent-red); }
+  .badge { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-family: 'Inter', sans-serif; font-weight: 600; text-transform: uppercase; }
+  .badge-buy { background: rgba(16, 185, 129, 0.1); color: var(--accent-green); border: 1px solid rgba(16, 185, 129, 0.2); }
+  .badge-sell { background: rgba(244, 63, 94, 0.1); color: var(--accent-red); border: 1px solid rgba(244, 63, 94, 0.2); }
 
   /* Login Overlay */
   #login-overlay {
@@ -295,22 +308,23 @@
     display: flex; align-items: center; gap: 12px; font-size: 12px;
   }
   .heatmap-bar-bg {
-    flex: 1; height: 8px; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden;
+    flex: 1; height: 10px; background: rgba(255,255,255,0.05); border-radius: 20px; overflow: hidden;
   }
   .heatmap-bar-fill {
-    height: 100%; background: var(--accent-blue); transition: width 0.6s ease;
+    height: 100%; background: linear-gradient(90deg, var(--accent-blue), var(--accent-purple)); border-radius: 20px; transition: width 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
   /* Chart Legend */
   .chart-legend {
-    position: absolute; top: 15px; left: 15px; z-index: 100;
-    display: flex; flex-direction: column; gap: 8px;
-    background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(8px);
-    padding: 10px 14px; border-radius: 12px; border: 1px solid var(--glass-border);
-    font-size: 11px; pointer-events: none;
+    position: absolute; top: 20px; left: 20px; z-index: 100;
+    display: flex; flex-direction: column; gap: 10px;
+    background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(12px);
+    padding: 14px 18px; border-radius: 16px; border: 1px solid var(--glass-border);
+    font-size: 12px; pointer-events: none;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.3);
   }
-  .legend-item { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); }
-  .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+  .legend-item { display: flex; align-items: center; gap: 10px; color: var(--text-secondary); font-weight: 500; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
   
   .hidden { display: none !important; }
 </style>
@@ -461,18 +475,20 @@
     </div>
 
     <!-- Visualizador -->
-    <div class="glass-panel" style="position: relative;">
-      <div class="panel-header">Distribución de Órdenes</div>
+    <div class="glass-panel" style="position: relative; display: flex; flex-direction: column;">
+      <div class="panel-header" style="margin-bottom: 12px;">Distribución de Órdenes</div>
       
-      <div class="chart-legend" id="chart-legend">
-        <div class="legend-item"><span class="legend-dot" style="background:#fb7185;"></span> Venta (Sell)</div>
-        <div class="legend-item"><span class="legend-dot" style="background:#34d399;"></span> Compra (Buy)</div>
-        <div class="legend-item"><span class="legend-dot" style="background:#60a5fa;"></span> Precio Actual</div>
-      </div>
+      <div class="visualizer-wrapper" style="position: relative; flex: 1; min-height: 420px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,0.05);">
+        <div class="chart-legend" id="chart-legend">
+          <div class="legend-item"><span class="legend-dot" style="background:var(--accent-red);"></span> Venta (Sell)</div>
+          <div class="legend-item"><span class="legend-dot" style="background:var(--accent-green);"></span> Compra (Buy)</div>
+          <div class="legend-item"><span class="legend-dot" style="background:var(--accent-blue);"></span> Precio Actual</div>
+        </div>
 
-      <div class="visualizer" id="grid-levels-container">
-        <div style="text-align:center; padding-top: 150px; color: var(--text-secondary); font-size:14px;">
-          Calcula la estrategia para previsualizar la red.
+        <div class="visualizer" id="grid-levels-container">
+          <div style="text-align:center; padding-top: 150px; color: var(--text-secondary); font-size:14px;">
+            Calcula la estrategia para previsualizar la red.
+          </div>
         </div>
       </div>
     </div>
@@ -699,18 +715,26 @@ async function initChart() {
       height: container.clientHeight,
       layout: {
         background: { type: 'solid', color: 'transparent' },
-        textColor: 'rgba(255, 255, 255, 0.7)',
-        fontFamily: 'Inter',
+        textColor: 'rgba(255, 255, 255, 0.5)',
+        fontFamily: "'JetBrains Mono', monospace",
+        fontSize: 11,
       },
       grid: {
-        vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
-        horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
+        vertLines: { color: 'rgba(255, 255, 255, 0.03)' },
+        horzLines: { color: 'rgba(255, 255, 255, 0.03)' },
       },
-      rightPriceScale: { borderColor: 'rgba(255, 255, 255, 0.1)' },
-      timeScale: { borderColor: 'rgba(255, 255, 255, 0.1)', timeVisible: true },
+      rightPriceScale: { 
+        borderColor: 'rgba(255, 255, 255, 0.1)',
+        autoScale: true,
+      },
+      timeScale: { 
+        borderColor: 'rgba(255, 255, 255, 0.1)', 
+        timeVisible: true,
+        secondsVisible: false,
+      },
       crosshair: {
-        vertLine: { color: 'rgba(255, 255, 255, 0.2)' },
-        horzLine: { color: 'rgba(255, 255, 255, 0.2)' }
+        vertLine: { color: 'rgba(255, 255, 255, 0.2)', labelBackgroundColor: '#1e293b' },
+        horzLine: { color: 'rgba(255, 255, 255, 0.2)', labelBackgroundColor: '#1e293b' }
       }
     });
 
@@ -771,12 +795,12 @@ function renderGridLevels(config, currentPrice) {
 
     const priceLine = candlestickSeries.createPriceLine({
       price: price, color: color,
-      lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Dashed,
-      axisLabelVisible: true, title: title,
+      lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed,
+      axisLabelVisible: true, 
+      title: title.toUpperCase(),
     });
     gridPriceLines.push(priceLine);
   }
-  chart.timeScale().fitContent();
 }
 
 async function previewGrid() {

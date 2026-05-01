@@ -1,5 +1,14 @@
 # 08_CHANGELOG - Registro de Cambios
 
+## [2026-05-01] - Bugfix y Mejora UX Premium
+### Corregido
+- **IndentationError en GridEngine**: Se restauró la llamada a `logger.info(` en `grid_engine.py` (línea 272) que causaba el fallo de arranque de `uvicorn`.
+
+### Añadido
+- **Rediseño UI Premium**: Actualización profunda de `index.html` con estética Glassmorphism avanzada, paleta de colores HSL vibrante y mejores sombras.
+- **Optimización de Gráficos**: Mejora en la disposición de leyendas y etiquetas de precios para evitar solapamientos.
+- **Mejoras de Visualización**: Nuevos indicadores laterales en tarjetas de estadísticas y barras de calor con gradientes dinámicos.
+
 ## [2026-04-30] - Refactorización de Documentación a la Realidad
 ### Cambios Mayores
 - **Limpieza de Sobre-ingeniería:** Se actualizaron `01_PROJECT_PRD.md`, `02_SDD.md`, `03_SYSTEM_SPEC.md`, `04_DATA_MODEL.md` y `05_ARCHITECTURE.md`.

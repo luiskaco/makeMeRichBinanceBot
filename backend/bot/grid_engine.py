@@ -267,6 +267,7 @@ class GridEngine:
             db.commit()
 
             if filled_count:
+                logger.info(
                     f"[Tick] Precio: ${current_price:,.2f} | "
                     f"FILLED: {filled_count} | Ganancia: +${profit_this_tick:.4f} USDT"
                 )
