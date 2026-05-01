@@ -3,265 +3,414 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Grid Bot — BTC/USDT | Binance</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="/static/lightweight-charts.js"></script>
 <style>
   :root {
-    --bg: #0d1117; --bg2: #161b22; --bg3: #1c2333;
-    --border: #30363d; --text: #e6edf3; --muted: #7d8590;
-    --blue: #388bfd; --green: #3fb950; --red: #f85149;
-    --gold: #d29922; --purple: #bc8cff;
-    --card-bg: rgba(22,27,34,0.85);
+    --text-primary: #ffffff;
+    --text-secondary: rgba(255, 255, 255, 0.7);
+    --glass-bg: rgba(255, 255, 255, 0.04);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --glass-hover: rgba(255, 255, 255, 0.08);
+    --accent-blue: #60a5fa;
+    --accent-green: #34d399;
+    --accent-red: #fb7185;
   }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; min-height: 100vh; }
+  
+  body { 
+    margin: 0; 
+    font-family: 'Inter', sans-serif; 
+    color: var(--text-primary);
+    background: #0f172a;
+    min-height: 100vh;
+    padding-bottom: 60px;
+    overflow-x: hidden;
+  }
+
+  /* Elegant Ambient Background */
+  .bg-ambient {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: -1;
+    overflow: hidden;
+    background: radial-gradient(circle at top left, #1e1b4b 0%, #0f172a 100%);
+  }
+  .bg-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(100px);
+    opacity: 0.4;
+    animation: drift 20s infinite alternate ease-in-out;
+  }
+  .bg-orb-1 { width: 600px; height: 600px; background: #4338ca; top: -200px; left: -100px; }
+  .bg-orb-2 { width: 500px; height: 500px; background: #0f766e; bottom: -100px; right: -100px; animation-delay: -10s; }
+
+  @keyframes drift {
+    0% { transform: translate(0, 0); }
+    100% { transform: translate(50px, 100px); }
+  }
+
+  /* ── Elegant Glass Panels ── */
+  .glass-panel {
+    background: var(--glass-bg);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid var(--glass-border);
+    border-radius: 24px;
+    padding: 32px;
+    box-shadow: 0 4px 40px rgba(0, 0, 0, 0.2);
+    transition: all 0.4s ease;
+  }
+  .glass-panel:hover {
+    background: var(--glass-hover);
+    border-color: rgba(255,255,255,0.15);
+  }
 
   /* ── Header ── */
   header {
-    background: var(--bg2); border-bottom: 1px solid var(--border);
-    padding: 12px 28px; display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 60px; 
+    display: flex; 
+    align-items: center; 
+    justify-content: space-between;
+    background: rgba(15, 23, 42, 0.4);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--glass-border);
   }
-  .logo { display: flex; align-items: center; gap: 10px; }
-  .logo-icon { font-size: 22px; }
-  .logo h1 { font-size: 18px; font-weight: 700; }
-  .logo span { color: var(--gold); }
-  .header-right { display: flex; align-items: center; gap: 14px; }
-  .status-badge {
-    padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
-    letter-spacing: 0.5px; text-transform: uppercase;
+  
+  .brand { display: flex; align-items: center; gap: 16px; }
+  .brand-logo {
+    width: 40px; height: 40px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 600; font-size: 20px;
   }
-  .status-badge.running { background: rgba(63,185,80,.15); color: var(--green); border: 1px solid rgba(63,185,80,.3); }
-  .status-badge.idle { background: rgba(125,133,144,.15); color: var(--muted); border: 1px solid var(--border); }
-  .status-badge.simulation { background: rgba(56,139,253,.15); color: var(--blue); border: 1px solid rgba(56,139,253,.3); }
+  .brand-title {
+    font-size: 20px; font-weight: 500; letter-spacing: -0.5px;
+  }
+  .brand-subtitle { font-weight: 300; color: var(--text-secondary); margin-left: 6px; }
 
-  /* ── Mode Toggle ── */
-  .mode-toggle { display: flex; background: var(--bg3); border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+  /* Pill Toggles */
+  .mode-toggle {
+    display: flex; gap: 4px;
+    background: rgba(0,0,0,0.2);
+    padding: 4px; border-radius: 30px;
+    border: 1px solid var(--glass-border);
+  }
   .mode-btn {
-    padding: 6px 14px; font-size: 12px; font-weight: 600; cursor: pointer;
-    border: none; background: transparent; color: var(--muted); transition: all .2s;
+    padding: 8px 24px; border-radius: 20px; font-family: 'Inter', sans-serif;
+    font-size: 13px; font-weight: 500; cursor: pointer; border: none; background: transparent;
+    color: var(--text-secondary); transition: 0.3s;
   }
-  .mode-btn.active { background: var(--blue); color: white; }
+  .mode-btn.active.sim { background: var(--text-primary); color: #0f172a; }
+  .mode-btn.active.real { background: var(--accent-red); color: #fff; }
 
-  /* ── Layout ── */
-  main { max-width: 1300px; margin: 0 auto; padding: 24px 20px; }
-  .grid-layout { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 20px; }
-  .grid-layout-2 { display: grid; grid-template-columns: 1fr 1.6fr; gap: 16px; margin-bottom: 20px; }
-
-  /* ── Cards ── */
-  .card {
-    background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px;
-    padding: 20px; backdrop-filter: blur(12px);
+  /* ── Main Layout ── */
+  main { max-width: 1300px; margin: 40px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 24px; }
+  
+  /* Stats Row */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+  
+  .stat-card {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 24px;
   }
-  .card-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 10px; }
-  .card-value { font-size: 32px; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
-  .card-value.green { color: var(--green); }
-  .card-value.gold { color: var(--gold); }
-  .card-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
-
-  /* ── Grid Visual ── */
-  .grid-visual-wrap { padding: 4px 0; }
-  .grid-title { font-size: 13px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
-  #grid-chart { width: 100%; height: 280px; position: relative; overflow: hidden; }
-  .grid-level {
-    display: flex; align-items: center; gap: 10px; padding: 6px 0;
-    border-bottom: 1px solid rgba(48,54,61,.5); font-size: 12px;
-    position: relative; cursor: default;
-    transition: background .15s;
+  .stat-label { font-size: 13px; font-weight: 400; color: var(--text-secondary); }
+  .stat-value { font-family: 'JetBrains Mono', monospace; font-size: 32px; font-weight: 500; }
+  .stat-value.green { color: var(--accent-green); }
+  .stat-value.red { color: var(--accent-red); }
+  
+  /* Middle Section */
+  .content-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.3fr;
+    gap: 24px;
   }
-  .grid-level:hover { background: rgba(255,255,255,.03); }
-  .level-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-  .level-dot.buy { background: var(--green); box-shadow: 0 0 6px rgba(63,185,80,.5); }
-  .level-dot.sell { background: var(--red); box-shadow: 0 0 6px rgba(248,81,73,.5); }
-  .level-dot.current { background: var(--gold); box-shadow: 0 0 8px rgba(210,153,34,.6); }
-  .level-price { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; width: 100px; }
-  .level-tag { font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
-  .level-tag.buy { background: rgba(63,185,80,.15); color: var(--green); }
-  .level-tag.sell { background: rgba(248,81,73,.15); color: var(--red); }
-  .level-tag.current { background: rgba(210,153,34,.2); color: var(--gold); }
-  .level-status { font-size: 11px; color: var(--muted); margin-left: auto; }
-  .level-status.filled { color: var(--green); }
 
-  /* ── Control Panel ── */
-  .config-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .form-group { display: flex; flex-direction: column; gap: 6px; }
-  .form-group.full { grid-column: 1 / -1; }
-  label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
-  input, select {
-    background: var(--bg3); border: 1px solid var(--border); border-radius: 8px;
-    color: var(--text); padding: 9px 12px; font-size: 13px; font-family: 'JetBrains Mono', monospace;
-    outline: none; transition: border .2s;
+  .panel-header { font-size: 18px; font-weight: 500; margin-bottom: 24px; color: var(--text-primary); }
+
+  /* Form */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
+  .input-wrapper { display: flex; flex-direction: column; gap: 8px; }
+  .input-wrapper label { font-size: 13px; color: var(--text-secondary); font-weight: 400; }
+  .input-field {
+    background: rgba(0,0,0,0.15);
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    transition: all 0.3s;
+    outline: none;
   }
-  input:focus, select:focus { border-color: var(--blue); }
+  .input-field:focus {
+    border-color: rgba(255,255,255,0.4);
+    background: rgba(255,255,255,0.05);
+  }
+  .input-field:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Preview Box */
+  .preview-box {
+    background: rgba(0,0,0,0.1);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px; padding: 20px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+    margin-bottom: 24px;
+  }
+  .prev-item { display: flex; flex-direction: column; gap: 4px; }
+  .prev-item span:first-child { font-size: 12px; color: var(--text-secondary); }
+  .prev-item span:last-child { font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 500; }
+
+  /* Buttons */
+  .btn-row { display: flex; gap: 16px; }
   .btn {
-    padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600;
-    cursor: pointer; border: none; transition: all .2s; font-family: 'Inter', sans-serif;
+    flex: 1; padding: 16px; border-radius: 12px; border: none;
+    font-family: 'Inter', sans-serif; font-size: 15px; font-weight: 500;
+    cursor: pointer; transition: all 0.3s;
   }
-  .btn-primary { background: var(--blue); color: white; }
-  .btn-primary:hover { background: #58a6ff; transform: translateY(-1px); }
-  .btn-danger { background: var(--red); color: white; }
-  .btn-danger:hover { background: #ff6b6b; transform: translateY(-1px); }
-  .btn-secondary { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
-  .btn-secondary:hover { background: var(--border); }
-  .btn-row { display: flex; gap: 10px; margin-top: 6px; grid-column: 1/-1; }
-  .btn-row .btn { flex: 1; }
+  .btn-secondary { background: rgba(255,255,255,0.1); color: var(--text-primary); border: 1px solid var(--glass-border); }
+  .btn-secondary:hover { background: rgba(255,255,255,0.15); }
+  .btn-primary { background: var(--text-primary); color: #0f172a; }
+  .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(255,255,255,0.1); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
-  /* ── Orders Table ── */
-  .orders-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { padding: 10px 12px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); border-bottom: 1px solid var(--border); }
-  td { padding: 10px 12px; border-bottom: 1px solid rgba(48,54,61,.4); }
-  tr:hover td { background: rgba(255,255,255,.02); }
-  .badge { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
-  .badge-buy { background: rgba(63,185,80,.15); color: var(--green); }
-  .badge-sell { background: rgba(248,81,73,.15); color: var(--red); }
-  .badge-open { background: rgba(56,139,253,.15); color: var(--blue); }
-  .badge-filled { background: rgba(63,185,80,.15); color: var(--green); }
-  .badge-cancelled { background: rgba(125,133,144,.15); color: var(--muted); }
-
-  /* ── Stats row ── */
-  .stat-mini { display: flex; flex-direction: column; gap: 3px; }
-  .stat-mini-label { font-size: 10px; color: var(--muted); text-transform: uppercase; }
-  .stat-mini-value { font-size: 14px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
-
-  /* ── Emergency ── */
-  .emergency-bar {
-    background: rgba(248,81,73,.08); border: 1px solid rgba(248,81,73,.2);
-    border-radius: 10px; padding: 14px 20px; display: flex; align-items: center;
-    justify-content: space-between; margin-bottom: 20px;
+  /* Grid Visualizer */
+  .visualizer {
+    height: 420px; padding: 0; position: relative; width: 100%; overflow: hidden;
   }
-  .emergency-text h3 { font-size: 14px; font-weight: 600; color: var(--red); }
-  .emergency-text p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .visualizer::-webkit-scrollbar { width: 4px; }
+  .visualizer::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+  
+  .grid-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-radius: 10px;
+    background: rgba(255,255,255,0.02); 
+    font-family: 'JetBrains Mono', monospace; font-size: 13px;
+    border-left: 3px solid transparent;
+  }
+  .grid-row.buy { border-left-color: var(--accent-green); }
+  .grid-row.sell { border-left-color: var(--accent-red); }
+  .grid-row.current { background: rgba(255,255,255,0.08); border-left-color: var(--accent-blue); }
+  
+  .row-price { font-weight: 500; }
+  .row-label { font-size: 12px; color: var(--text-secondary); font-family: 'Inter', sans-serif; }
 
-  /* ── Toasts ── */
-  #toast { position: fixed; bottom: 24px; right: 24px; z-index: 9999; }
+  /* Table */
+  .table-container { max-height: 400px; overflow-y: auto; padding-right: 8px; }
+  .table-container::-webkit-scrollbar { width: 6px; }
+  .table-container::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+  
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; padding: 16px; font-size: 12px; font-weight: 400; color: var(--text-secondary); border-bottom: 1px solid var(--glass-border); position: sticky; top: 0; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(12px); z-index: 10; }
+  td { padding: 16px; font-family: 'JetBrains Mono', monospace; font-size: 14px; border-bottom: 1px solid rgba(255,255,255,0.03); }
+  
+  .badge { padding: 4px 10px; border-radius: 8px; font-size: 12px; font-family: 'Inter', sans-serif; font-weight: 500; }
+  .badge-buy { background: rgba(52, 211, 153, 0.15); color: var(--accent-green); }
+  .badge-sell { background: rgba(251, 113, 133, 0.15); color: var(--accent-red); }
+
+  /* Login Overlay */
+  #login-overlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(40px);
+    display: flex; align-items: center; justify-content: center; z-index: 10000;
+  }
+  .login-card {
+    width: 380px; padding: 40px; text-align: center;
+  }
+  .login-card h2 { margin-bottom: 30px; font-weight: 500; letter-spacing: -1px; }
+
+
+  /* Banner */
+  .banner-active {
+    background: rgba(52, 211, 153, 0.1);
+    border: 1px solid rgba(52, 211, 153, 0.3);
+    border-radius: 16px; padding: 20px 24px;
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px;
+  }
+
+  /* Toasts */
+  #toast { position: fixed; bottom: 30px; right: 30px; z-index: 9999; display: flex; flex-direction: column; gap: 12px;}
   .toast-msg {
-    background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
-    padding: 12px 20px; font-size: 13px; margin-top: 8px;
-    animation: slideIn .3s ease;
+    background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border); border-radius: 12px;
+    padding: 16px 24px; font-size: 14px; font-weight: 400;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    animation: slideIn 0.3s forwards;
   }
-  .toast-msg.success { border-left: 3px solid var(--green); }
-  .toast-msg.error { border-left: 3px solid var(--red); }
-  .toast-msg.info { border-left: 3px solid var(--blue); }
-  @keyframes slideIn { from { transform: translateX(100px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-
-  .mono { font-family: 'JetBrains Mono', monospace; }
-  .text-green { color: var(--green); }
-  .text-red { color: var(--red); }
-  .text-gold { color: var(--gold); }
-  .text-muted { color: var(--muted); }
+  @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
 
-<header>
-  <div class="logo">
-    <span class="logo-icon">⚡</span>
-    <h1>Grid Bot — <span>BTC/USDT</span></h1>
-  </div>
-  <div class="header-right">
-    <span id="bot-status-badge" class="status-badge idle">IDLE</span>
-    <span id="mode-badge" class="status-badge simulation">SIMULATION</span>
-    <div class="mode-toggle">
-      <button class="mode-btn active" id="btn-sim" onclick="switchMode('SIMULATION')">SIM</button>
-      <button class="mode-btn" id="btn-real" onclick="switchMode('REAL')">REAL</button>
+<div id="login-overlay" class="hidden">
+  <div class="glass-panel login-card">
+    <div class="brand-logo" style="margin: 0 auto 20px;">G</div>
+    <h2>Acceso Restringido</h2>
+    <div class="input-wrapper" style="text-align: left; margin-bottom: 20px;">
+      <label>Usuario</label>
+      <input type="text" id="login-user" class="input-field" value="admin">
     </div>
-    <button class="btn btn-secondary" onclick="logout()" style="padding:6px 14px;font-size:12px;">Salir</button>
+    <div class="input-wrapper" style="text-align: left; margin-bottom: 30px;">
+      <label>Contraseña</label>
+      <input type="password" id="login-pass" class="input-field" placeholder="••••••••">
+    </div>
+    <button class="btn btn-primary" style="width: 100%;" onclick="performLogin()">Entrar al Sistema</button>
+  </div>
+</div>
+
+<div class="bg-ambient">
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+</div>
+
+<header>
+  <div class="brand">
+    <div class="brand-logo">G</div>
+    <div class="brand-title">Grid Bot <span class="brand-subtitle">BTC/USDT</span></div>
+  </div>
+  
+  <div style="display:flex; align-items:center; gap:24px;">
+    <div id="status-indicator" style="display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-secondary);">
+      <span id="bot-dot" style="width:8px; height:8px; border-radius:50%; background:currentColor;"></span>
+      <span id="bot-txt">Detenido</span>
+    </div>
+    
+    <div class="mode-toggle">
+      <button class="mode-btn active sim" id="btn-sim" onclick="switchMode('SIMULATION')">Simulación</button>
+      <button class="mode-btn" id="btn-real" onclick="switchMode('REAL')">Real</button>
+    </div>
   </div>
 </header>
 
 <main>
 
-  <!-- Emergency Stop -->
-  <div class="emergency-bar">
-    <div class="emergency-text">
-      <h3>🚨 Emergency Stop</h3>
-      <p>Detiene el bot inmediatamente y cancela todas las órdenes abiertas en Binance.</p>
+  <div id="active-banner" class="banner-active hidden">
+    <div>
+      <h3 style="color:var(--accent-green); font-size:16px; font-weight:500; margin-bottom:4px;">El Bot está Activo</h3>
+      <p style="font-size:13px; color:var(--text-secondary);">Las operaciones automatizadas se están ejecutando.</p>
     </div>
-    <button class="btn btn-danger" onclick="emergencyStop()">⛔ DETENER TODO</button>
-  </div>
-
-  <!-- Stats Row -->
-  <div class="grid-layout" style="margin-bottom:20px;">
-    <div class="card">
-      <div class="card-title">💰 Precio BTC/USDT</div>
-      <div class="card-value gold mono" id="stat-price">—</div>
-      <div class="card-sub" id="stat-price-sub">Cargando...</div>
-    </div>
-    <div class="card">
-      <div class="card-title">📈 Ganancia Total</div>
-      <div class="card-value green mono" id="stat-profit">$0.0000</div>
-      <div class="card-sub" id="stat-profit-sub">Ciclos completados: <span id="stat-cycles">0</span></div>
-    </div>
-    <div class="card">
-      <div class="card-title">📋 Órdenes Abiertas</div>
-      <div class="card-value mono" id="stat-orders">0</div>
-      <div class="card-sub" id="stat-orders-sub">Ejecutadas hoy: <span id="stat-filled">0</span></div>
+    <div style="display:flex; gap: 12px;">
+      <button class="btn btn-secondary" style="padding:10px 20px; font-size:13px; width:auto;" onclick="stopBot()">Detener Bot</button>
+      <button class="btn" style="background:var(--accent-red); color:white; padding:10px 20px; font-size:13px; width:auto;" onclick="emergencyStop()">Cierre de Emergencia</button>
     </div>
   </div>
 
-  <!-- Grid Visual + Config -->
-  <div class="grid-layout-2">
-
-    <!-- Grid Levels Visualizer -->
-    <div class="card">
-      <div class="card-title">📊 Niveles del Grid</div>
-      <div id="grid-levels-container" style="max-height:400px;overflow-y:auto;">
-        <div style="text-align:center;color:var(--muted);padding:40px;font-size:13px;">
-          Configura e inicia el grid para ver los niveles
-        </div>
-      </div>
+  <div class="stats-grid">
+    <div class="glass-panel stat-card">
+      <span class="stat-label">Precio del Mercado</span>
+      <span class="stat-value" id="stat-price">---</span>
     </div>
+    <div class="glass-panel stat-card">
+      <span class="stat-label">Ganancia Total (P&L)</span>
+      <span class="stat-value" id="stat-profit">$0.00</span>
+    </div>
+    <div class="glass-panel stat-card">
+      <span class="stat-label">Ciclos Completados</span>
+      <span class="stat-value" id="stat-cycles">0</span>
+    </div>
+    <div class="glass-panel stat-card">
+      <span class="stat-label">Órdenes Abiertas</span>
+      <span class="stat-value" id="stat-orders">0</span>
+    </div>
+  </div>
 
-    <!-- Config Panel -->
-    <div class="card">
-      <div class="card-title">⚙️ Configuración del Grid</div>
-      <div class="config-form" style="margin-top:12px;">
-        <div class="form-group">
-          <label>Precio Mínimo (USDT)</label>
-          <input type="number" id="cfg-lower" value="90000" step="1000" placeholder="ej. 90000">
-        </div>
-        <div class="form-group">
-          <label>Precio Máximo (USDT)</label>
-          <input type="number" id="cfg-upper" value="105000" step="1000" placeholder="ej. 105000">
-        </div>
-        <div class="form-group">
-          <label>Niveles del Grid</label>
-          <input type="number" id="cfg-levels" value="10" min="3" max="50">
-        </div>
-        <div class="form-group">
-          <label>Capital (USDT)</label>
-          <input type="number" id="cfg-capital" value="100" step="10" min="20">
-        </div>
-        <div class="form-group full">
-          <label>Vista Previa</label>
-          <div id="preview-box" style="background:var(--bg3);border-radius:8px;padding:12px;font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--muted);min-height:60px;">
-            Pulsa "Calcular" para ver proyecciones
+  <div class="content-grid">
+    
+    <!-- Configuración -->
+    <div class="glass-panel">
+      <div class="panel-header">Configuración de Estrategia</div>
+      
+      <div class="form-grid">
+        <div class="input-wrapper">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label>Precio Mínimo (USDT)</label>
+            <span style="font-size:11px; cursor:pointer; color:var(--accent-blue); background:rgba(96, 165, 250, 0.1); padding:2px 6px; border-radius:4px;" onclick="autoFillPrice('lower')">Mercado -5%</span>
           </div>
+          <input type="number" class="input-field" id="cfg-lower" value="90000" step="1000">
         </div>
-        <div class="btn-row">
-          <button class="btn btn-secondary" onclick="previewGrid()">🔍 Calcular</button>
-          <button class="btn btn-primary" id="start-stop-btn" onclick="toggleBot()">🚀 Iniciar Grid</button>
+        <div class="input-wrapper">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label>Precio Máximo (USDT)</label>
+            <span style="font-size:11px; cursor:pointer; color:var(--accent-blue); background:rgba(96, 165, 250, 0.1); padding:2px 6px; border-radius:4px;" onclick="autoFillPrice('upper')">Mercado +5%</span>
+          </div>
+          <input type="number" class="input-field" id="cfg-upper" value="105000" step="1000">
+        </div>
+        <div class="input-wrapper">
+          <label>Niveles del Grid</label>
+          <input type="number" class="input-field" id="cfg-levels" value="10" min="3" max="50">
+        </div>
+        <div class="input-wrapper">
+          <label>Capital Total (USDT)</label>
+          <input type="number" class="input-field" id="cfg-capital" value="100" step="10">
+        </div>
+      </div>
+
+      <div class="preview-box">
+        <div class="prev-item">
+          <span>Distancia entre órdenes</span>
+          <span id="prev-step">---</span>
+        </div>
+        <div class="prev-item">
+          <span>Capital por nivel</span>
+          <span id="prev-vol">---</span>
+        </div>
+        <div class="prev-item">
+          <span>Ganancia estimada / Ciclo</span>
+          <span id="prev-profit" style="color:var(--accent-green)">---</span>
+        </div>
+        <div class="prev-item">
+          <span>Estimación Diaria</span>
+          <span id="prev-daily">---</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="btn-preview" onclick="previewGrid()">Calcular Niveles</button>
+        <button class="btn btn-primary" id="btn-start" onclick="startBot()">Iniciar Estrategia</button>
+      </div>
+    </div>
+
+    <!-- Visualizador -->
+    <div class="glass-panel">
+      <div class="panel-header">Distribución de Órdenes</div>
+      <div class="visualizer" id="grid-levels-container">
+        <div style="text-align:center; padding-top: 150px; color: var(--text-secondary); font-size:14px;">
+          Calcula la estrategia para previsualizar la red.
         </div>
       </div>
     </div>
+
   </div>
 
-  <!-- Orders Table -->
-  <div class="card">
-    <div class="orders-header">
-      <div class="card-title" style="margin:0;">📋 Historial de Órdenes</div>
-      <button class="btn btn-secondary" style="padding:5px 14px;font-size:12px;" onclick="loadOrders()">🔄 Actualizar</button>
+  <!-- Tabla -->
+  <div class="glass-panel" style="padding-bottom: 10px;">
+    <div class="panel-header" style="display:flex; justify-content:space-between; align-items:center;">
+      Registro de Órdenes
+      <button style="background:transparent; border:1px solid var(--glass-border); color:var(--text-primary); padding:6px 12px; border-radius:8px; font-size:12px; cursor:pointer;" onclick="loadOrders()">Actualizar</button>
     </div>
-    <div style="overflow-x:auto;">
+    <div class="table-container">
       <table>
         <thead>
           <tr>
-            <th>Nivel</th><th>Lado</th><th>Precio</th><th>Cantidad (BTC)</th>
-            <th>Valor (USDT)</th><th>Estado</th><th>Ganancia</th><th>Ejecutada</th>
+            <th>Nivel</th>
+            <th>Acción</th>
+            <th>Precio Limit</th>
+            <th>Volumen (BTC)</th>
+            <th>Valor (USDT)</th>
+            <th>Estado</th>
+            <th>Ganancia</th>
+            <th>Hora</th>
           </tr>
         </thead>
         <tbody id="orders-tbody">
-          <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px;">Sin órdenes aún</td></tr>
+          <tr><td colspan="8" style="text-align:center; padding: 40px; color: var(--text-secondary);">No hay historial de órdenes.</td></tr>
         </tbody>
       </table>
     </div>
@@ -272,205 +421,337 @@
 <div id="toast"></div>
 
 <script>
-const TOKEN_KEY = 'grid_bot_token';
 let botRunning = false;
-let currentMode = 'SIMULATION';
-
-function getToken() { return localStorage.getItem(TOKEN_KEY); }
 
 async function apiFetch(path, options = {}) {
-  const token = getToken();
-  const headers = { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
-  const r = await fetch(path, { headers, ...options });
-  if (r.status === 401) { localStorage.removeItem(TOKEN_KEY); showLogin(); return null; }
-  return r.json();
+  const token = localStorage.getItem('bot_token');
+  if (token) {
+    if (!options.headers) options.headers = {};
+    options.headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  try {
+    const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
+    
+    if (r.status === 401 && path !== '/api/login') {
+      showLogin(true);
+      return null;
+    }
+    
+    return r.json();
+  } catch(e) { return null; }
 }
 
-// ── AUTH ───────────────────────────────────────────
-function showLogin() {
-  const pass = prompt('🔐 Contraseña del bot:');
-  if (!pass) return;
-  fetch('/api/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: `username=admin&password=${encodeURIComponent(pass)}`
-  }).then(r => r.json()).then(d => {
-    if (d.access_token) {
-      localStorage.setItem(TOKEN_KEY, d.access_token);
-      toast('✅ Sesión iniciada', 'success');
-    } else toast('❌ Contraseña incorrecta', 'error');
-  });
+async function performLogin() {
+  const user = document.getElementById('login-user').value;
+  const pass = document.getElementById('login-pass').value;
+  
+  const formData = new FormData();
+  formData.append('username', user);
+  formData.append('password', pass);
+  
+  try {
+    const r = await fetch('/api/login', {
+      method: 'POST',
+      body: formData
+    });
+    
+    const d = await r.json();
+    if (r.ok && d.access_token) {
+      localStorage.setItem('bot_token', d.access_token);
+      showLogin(false);
+      loadStatus();
+      loadOrders();
+      toast('Sesión iniciada correctamente');
+    } else {
+      toast(d.detail || 'Error de autenticación', 'error');
+    }
+  } catch(e) {
+    toast('Error de conexión con el servidor', 'error');
+  }
 }
 
-function logout() { localStorage.removeItem(TOKEN_KEY); toast('Sesión cerrada', 'info'); }
+function showLogin(show) {
+  const overlay = document.getElementById('login-overlay');
+  if (show) overlay.classList.remove('hidden');
+  else overlay.classList.add('hidden');
+}
 
-// ── STATUS POLLING ──────────────────────────────────
+
 async function loadStatus() {
   const d = await apiFetch('/api/status');
   if (!d) return;
 
   botRunning = d.bot_running;
-  currentMode = d.mode;
 
-  // Precio
-  if (d.current_price) {
-    document.getElementById('stat-price').textContent = '$' + d.current_price.toLocaleString('en', {minimumFractionDigits:2});
-    document.getElementById('stat-price-sub').textContent = d.bot_running ? '🟢 Bot activo' : '⚪ Bot detenido';
-  }
-
-  // Profit
-  const profit = d.total_profit_usdt || 0;
-  document.getElementById('stat-profit').textContent = (profit >= 0 ? '+' : '') + '$' + profit.toFixed(4);
-  document.getElementById('stat-profit').className = 'card-value mono ' + (profit >= 0 ? 'text-green' : 'text-red');
-  document.getElementById('stat-cycles').textContent = d.total_cycles || 0;
-
-  // Orders
-  document.getElementById('stat-orders').textContent = d.open_orders_count || 0;
-  document.getElementById('stat-filled').textContent = d.filled_today || 0;
-
-  // Status badges
-  const sb = document.getElementById('bot-status-badge');
-  sb.textContent = d.status || 'IDLE';
-  sb.className = 'status-badge ' + (d.bot_running ? 'running' : 'idle');
-
-  const mb = document.getElementById('mode-badge');
-  mb.textContent = d.mode;
-  mb.className = 'status-badge ' + (d.mode === 'REAL' ? 'running' : 'simulation');
-
-  // Mode buttons
-  document.getElementById('btn-sim').className = 'mode-btn' + (d.mode === 'SIMULATION' ? ' active' : '');
-  document.getElementById('btn-real').className = 'mode-btn' + (d.mode === 'REAL' ? ' active' : '');
-
-  // Start/Stop button
-  const btn = document.getElementById('start-stop-btn');
-  if (d.bot_running) {
-    btn.textContent = '🛑 Detener Grid';
-    btn.className = 'btn btn-danger';
+  // Header Indicator
+  const dot = document.getElementById('bot-dot');
+  const txt = document.getElementById('bot-txt');
+  if (botRunning) {
+    dot.style.color = 'var(--accent-green)';
+    txt.textContent = 'Activo';
+    txt.style.color = 'var(--text-primary)';
+    
+    document.getElementById('active-banner').classList.remove('hidden');
+    document.getElementById('btn-start').disabled = true;
+    document.getElementById('btn-start').innerHTML = 'Bot en ejecución';
+    document.getElementById('btn-preview').disabled = true;
   } else {
-    btn.textContent = '🚀 Iniciar Grid';
-    btn.className = 'btn btn-primary';
+    dot.style.color = 'currentColor';
+    txt.textContent = 'Detenido';
+    txt.style.color = 'var(--text-secondary)';
+    
+    document.getElementById('active-banner').classList.add('hidden');
+    document.getElementById('btn-start').disabled = false;
+    document.getElementById('btn-start').innerHTML = 'Iniciar Estrategia';
+    document.getElementById('btn-preview').disabled = false;
   }
 
-  // Grid config
-  if (d.grid_config) {
+  // Stats
+  if (d.current_price) document.getElementById('stat-price').textContent = '$' + d.current_price.toLocaleString('en', {minimumFractionDigits:2});
+  const profit = d.total_profit_usdt || 0;
+  const elProf = document.getElementById('stat-profit');
+  elProf.textContent = (profit >= 0 ? '+' : '') + '$' + profit.toFixed(4);
+  elProf.className = 'stat-value ' + (profit >= 0 ? 'green' : 'red');
+  document.getElementById('stat-cycles').textContent = d.total_cycles || 0;
+  document.getElementById('stat-orders').textContent = d.open_orders_count || 0;
+
+  // Toggles
+  const btnSim = document.getElementById('btn-sim');
+  const btnReal = document.getElementById('btn-real');
+  if(d.mode === 'SIMULATION') {
+    btnSim.className = 'mode-btn active sim';
+    btnReal.className = 'mode-btn';
+  } else {
+    btnSim.className = 'mode-btn';
+    btnReal.className = 'mode-btn active real';
+  }
+
+  if (d.grid_config && botRunning) {
     document.getElementById('cfg-lower').value = d.grid_config.lower;
     document.getElementById('cfg-upper').value = d.grid_config.upper;
     document.getElementById('cfg-levels').value = d.grid_config.levels;
     document.getElementById('cfg-capital').value = d.grid_config.capital;
     renderGridLevels(d.grid_config, d.current_price);
   }
+
+  ['cfg-lower', 'cfg-upper', 'cfg-levels', 'cfg-capital'].forEach(id => {
+    document.getElementById(id).disabled = botRunning;
+  });
 }
 
-// ── GRID VISUAL ────────────────────────────────────
-function renderGridLevels(config, currentPrice) {
-  const step = (config.upper - config.lower) / config.levels;
-  const levels = [];
-  for (let i = 0; i <= config.levels; i++) levels.push(+(config.lower + i * step).toFixed(2));
+let chart = null;
+let candlestickSeries = null;
+let gridPriceLines = [];
 
+async function initChart() {
   const container = document.getElementById('grid-levels-container');
-  container.innerHTML = levels.reverse().map(price => {
-    const isCurrent = currentPrice && Math.abs(price - currentPrice) < step * 0.5;
-    const isBuy = price < (currentPrice || config.lower + (config.upper - config.lower) / 2);
-    const side = isCurrent ? 'current' : (isBuy ? 'buy' : 'sell');
-    return `<div class="grid-level">
-      <span class="level-dot ${side}"></span>
-      <span class="level-price">$${price.toLocaleString('en')}</span>
-      <span class="level-tag ${side}">${isCurrent ? '◆ PRECIO' : (isBuy ? '▲ COMPRA' : '▼ VENTA')}</span>
-    </div>`;
-  }).join('');
+  container.innerHTML = ''; 
+
+  chart = LightweightCharts.createChart(container, {
+    width: container.clientWidth,
+    height: container.clientHeight,
+    layout: {
+      background: { type: 'solid', color: 'transparent' },
+      textColor: 'rgba(255, 255, 255, 0.7)',
+      fontFamily: 'Inter',
+    },
+    grid: {
+      vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
+      horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
+    },
+    rightPriceScale: { borderColor: 'rgba(255, 255, 255, 0.1)' },
+    timeScale: { borderColor: 'rgba(255, 255, 255, 0.1)', timeVisible: true },
+    crosshair: {
+      vertLine: { color: 'rgba(255, 255, 255, 0.2)' },
+      horzLine: { color: 'rgba(255, 255, 255, 0.2)' }
+    }
+  });
+
+  candlestickSeries = chart.addCandlestickSeries({
+    upColor: '#34d399', downColor: '#fb7185',
+    borderVisible: false,
+    wickUpColor: '#34d399', wickDownColor: '#fb7185',
+  });
+
+  window.addEventListener('resize', () => {
+    chart.applyOptions({ width: container.clientWidth, height: container.clientHeight });
+  });
+
+  try {
+    const res = await fetch('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=150');
+    const data = await res.json();
+    
+    // Validar y asegurar que los tiempos sean enteros estrictos
+    const formattedData = data.map(d => ({
+      time: Math.floor(Number(d[0]) / 1000),
+      open: parseFloat(d[1]),
+      high: parseFloat(d[2]),
+      low: parseFloat(d[3]),
+      close: parseFloat(d[4])
+    }));
+    
+    candlestickSeries.setData(formattedData);
+    chart.timeScale().fitContent();
+    console.log("Klines cargadas exitosamente:", formattedData.length);
+  } catch (e) { console.error("Error loading Klines", e); }
 }
 
-// ── PREVIEW ────────────────────────────────────────
+function renderGridLevels(config, currentPrice) {
+  if (!candlestickSeries) return;
+  gridPriceLines.forEach(line => candlestickSeries.removePriceLine(line));
+  gridPriceLines = [];
+
+  const step = (config.upper - config.lower) / config.levels;
+  
+  for (let i = 0; i <= config.levels; i++) {
+    const price = +(config.lower + i * step).toFixed(2);
+    let color = '#34d399'; 
+    let title = 'Buy';
+    
+    if (currentPrice) {
+      if (Math.abs(price - currentPrice) < step * 0.5) {
+        color = '#60a5fa'; title = 'Current';
+      } else if (price > currentPrice) {
+        color = '#fb7185'; title = 'Sell';
+      }
+    } else {
+       const mid = config.lower + (config.upper - config.lower) / 2;
+       if (price > mid) { color = '#fb7185'; title = 'Sell'; }
+    }
+
+    const priceLine = candlestickSeries.createPriceLine({
+      price: price, color: color,
+      lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Dashed,
+      axisLabelVisible: true, title: title,
+    });
+    gridPriceLines.push(priceLine);
+  }
+  chart.timeScale().fitContent();
+}
+
 async function previewGrid() {
   const lower = document.getElementById('cfg-lower').value;
   const upper = document.getElementById('cfg-upper').value;
   const levels = document.getElementById('cfg-levels').value;
   const capital = document.getElementById('cfg-capital').value;
+  
   const d = await apiFetch(`/api/grid/preview?lower=${lower}&upper=${upper}&levels=${levels}&capital=${capital}`);
-  if (!d) return;
-  const p = d.projections;
-  document.getElementById('preview-box').innerHTML =
-    `Paso: <b>$${d.step.toLocaleString('en')}</b> | Spread: <b>${d.spread_pct}%</b> | USDT/nivel: <b>$${d.usdt_per_level.toFixed(2)}</b><br>
-    Ganancia/ciclo: <b>$${p.profit_per_cycle_usdt}</b> | Est. diaria: <b style="color:var(--green)">$${p.estimated_daily_profit_usdt}</b> (~${p.estimated_daily_pct}%)<br>
-    Proyección mensual: <b style="color:var(--gold)">${p.estimated_monthly_pct}%</b> (~${p.estimated_cycles_per_day} ciclos/día)`;
-  if (d.current_price) renderGridLevels({ lower: +lower, upper: +upper, levels: +levels }, d.current_price);
+  if (!d || d.detail) {
+      toast('Error al calcular grid', 'error');
+      return;
+  }
+  
+  document.getElementById('prev-step').innerHTML = `$${d.step.toLocaleString('en')}`;
+  document.getElementById('prev-vol').innerHTML = `$${d.usdt_per_level.toFixed(2)}`;
+  document.getElementById('prev-profit').innerHTML = `+$${d.projections.profit_per_cycle_usdt}`;
+  document.getElementById('prev-daily').innerHTML = `~$${d.projections.estimated_daily_profit_usdt}`;
+  
+  renderGridLevels({ lower: +lower, upper: +upper, levels: +levels }, d.current_price || ((+lower)+(+upper))/2);
 }
 
-// ── BOT CONTROL ────────────────────────────────────
-async function toggleBot() {
-  if (!getToken()) { showLogin(); return; }
-  if (botRunning) {
-    const d = await apiFetch('/api/grid/stop', { method: 'POST' });
-    if (d?.ok) toast('🛑 Bot detenido', 'info');
-  } else {
-    const lower = +document.getElementById('cfg-lower').value;
-    const upper = +document.getElementById('cfg-upper').value;
-    const levels = +document.getElementById('cfg-levels').value;
-    const capital = +document.getElementById('cfg-capital').value;
-    const d = await apiFetch('/api/grid/start', {
-      method: 'POST',
-      body: JSON.stringify({ lower, upper, levels, capital, pair: 'BTCUSDT' })
-    });
-    if (d?.ok) toast('🚀 Grid iniciado!', 'success');
-    else toast('❌ ' + (d?.detail || 'Error'), 'error');
-  }
+async function startBot() {
+  const lower = +document.getElementById('cfg-lower').value;
+  const upper = +document.getElementById('cfg-upper').value;
+  const levels = +document.getElementById('cfg-levels').value;
+  const capital = +document.getElementById('cfg-capital').value;
+  
+  const d = await apiFetch('/api/grid/start', {
+    method: 'POST',
+    body: JSON.stringify({ lower, upper, levels, capital, pair: 'BTCUSDT' })
+  });
+  
+  if (d?.ok) toast('Estrategia iniciada correctamente.');
+  else toast(d?.detail || 'Error al iniciar.', 'error');
+  await loadStatus();
+}
+
+async function stopBot() {
+  const d = await apiFetch('/api/grid/stop', { method: 'POST' });
+  if (d?.ok) toast('Bot detenido. Órdenes canceladas.');
   await loadStatus();
 }
 
 async function emergencyStop() {
-  if (!confirm('⚠️ ¿Confirmas el Emergency Stop? Se cancelarán TODAS las órdenes.')) return;
-  if (!getToken()) { showLogin(); return; }
+  if (!confirm('¿Realizar parada de emergencia? Se cancelarán todas las órdenes en Binance inmediatamente.')) return;
   const d = await apiFetch('/api/grid/emergency-stop', { method: 'POST' });
-  if (d?.ok) toast('🚨 Emergency Stop ejecutado', 'error');
+  if (d?.ok) toast('Parada de emergencia ejecutada.', 'error');
   await loadStatus();
 }
 
 async function switchMode(mode) {
-  if (!getToken()) { showLogin(); return; }
-  if (botRunning) { toast('Detén el bot primero', 'error'); return; }
-  if (mode === 'REAL' && !confirm('⚠️ Cambiar a modo REAL usará dinero real en Binance. ¿Confirmas?')) return;
+  if (botRunning) { toast('Detén el bot antes de cambiar de modo.', 'error'); return; }
+  if (mode === 'REAL' && !confirm('¿Estás seguro de pasar a modo REAL? Se usarán fondos reales.')) return;
   const d = await apiFetch('/api/mode', { method: 'POST', body: JSON.stringify({ mode }) });
-  if (d?.ok) toast(`⚡ Modo cambiado a ${mode}`, 'success');
+  if (d?.ok) toast(`Modo cambiado a ${mode}`);
   await loadStatus();
 }
 
-// ── ORDERS ─────────────────────────────────────────
 async function loadOrders() {
-  const orders = await apiFetch('/api/orders?limit=30');
+  const orders = await apiFetch('/api/orders?limit=100');
   if (!orders) return;
+  
   const tbody = document.getElementById('orders-tbody');
   if (!orders.length) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px;">Sin órdenes aún</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:40px; color:var(--text-secondary);">No hay historial de órdenes.</td></tr>';
     return;
   }
-  tbody.innerHTML = orders.map(o => `
+  
+  tbody.innerHTML = orders.map(o => {
+    let tSide = o.side === 'BUY' ? 'badge-buy' : 'badge-sell';
+    let profitStr = o.cycle_profit ? `+$${o.cycle_profit.toFixed(4)}` : '—';
+    let dStr = o.filled_at ? new Date(o.filled_at).toLocaleTimeString('es') : '—';
+    
+    return `
     <tr>
-      <td class="mono">#${o.level}</td>
-      <td><span class="badge badge-${o.side.toLowerCase()}">${o.side}</span></td>
-      <td class="mono">$${(+o.price).toLocaleString('en', {minimumFractionDigits:2})}</td>
-      <td class="mono">${(+o.quantity).toFixed(6)}</td>
-      <td class="mono">$${(+o.usdt_value).toFixed(2)}</td>
-      <td><span class="badge badge-${o.status.toLowerCase()}">${o.status}</span></td>
-      <td class="mono ${o.cycle_profit > 0 ? 'text-green' : ''}">${o.cycle_profit ? '+$' + o.cycle_profit.toFixed(4) : '—'}</td>
-      <td class="text-muted" style="font-size:11px;">${o.filled_at ? new Date(o.filled_at).toLocaleTimeString('es') : '—'}</td>
-    </tr>`).join('');
+      <td>${o.level}</td>
+      <td><span class="badge ${tSide}">${o.side}</span></td>
+      <td>$${(+o.price).toLocaleString('en', {minimumFractionDigits:2})}</td>
+      <td>${(+o.quantity).toFixed(5)}</td>
+      <td>$${(+o.usdt_value).toFixed(2)}</td>
+      <td style="color:var(--text-secondary)">${o.status}</td>
+      <td style="color:${o.cycle_profit > 0 ? 'var(--accent-green)' : 'currentColor'}">${profitStr}</td>
+      <td style="color:var(--text-secondary)">${dStr}</td>
+    </tr>`;
+  }).join('');
 }
 
-// ── TOAST ──────────────────────────────────────────
 function toast(msg, type = 'info') {
   const el = document.createElement('div');
   el.className = `toast-msg ${type}`;
   el.textContent = msg;
   document.getElementById('toast').appendChild(el);
-  setTimeout(() => el.remove(), 4000);
+  setTimeout(() => {
+    el.style.animation = 'slideIn 0.3s reverse forwards';
+    setTimeout(() => el.remove(), 300);
+  }, 3500);
 }
 
-// ── INIT ───────────────────────────────────────────
-if (!getToken()) showLogin();
-loadStatus();
-loadOrders();
-setInterval(loadStatus, 8000);
-setInterval(loadOrders, 30000);
+function autoFillPrice(type) {
+  const currentPriceTxt = document.getElementById('stat-price').textContent.replace('$', '').replace(',', '');
+  const currentPrice = parseFloat(currentPriceTxt);
+  if (isNaN(currentPrice)) {
+    toast('Esperando precio del mercado...', 'error');
+    return;
+  }
+
+  if (type === 'lower') {
+    document.getElementById('cfg-lower').value = Math.floor(currentPrice * 0.95);
+  } else {
+    document.getElementById('cfg-upper').value = Math.ceil(currentPrice * 1.05);
+  }
+  previewGrid();
+}
+
+if (!localStorage.getItem('bot_token')) {
+  showLogin(true);
+} else {
+  initChart();
+  loadStatus();
+  loadOrders();
+  setInterval(loadStatus, 4000);
+  setInterval(loadOrders, 10000);
+}
 </script>
 </body>
 </html>

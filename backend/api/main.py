@@ -23,7 +23,9 @@ from db.models import BotState, GridConfig, GridOrder, BotLog
 from bot.grid_engine import GridEngine
 from bot.strategy import GridCalculator
 from bot.exchange_client import BinanceClient
-from api.auth import router as auth_router, get_current_user
+
+from api import auth
+
 
 # Logging
 logging.basicConfig(
@@ -45,6 +47,7 @@ async def lifespan(app: FastAPI):
         if not state:
             db.add(BotState())
             db.commit()
+        auth.create_admin_if_not_exists(db)
     logger.info("✅ Grid Trading Bot API iniciada.")
     yield
     if engine.running:
@@ -54,7 +57,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Grid Trading Bot — Binance", version="1.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-app.include_router(auth_router, prefix="/api")
+app.include_router(auth.router)
 
 # Servir frontend estático
 FRONTEND_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "frontend")
@@ -87,7 +90,7 @@ class ModeRequest(BaseModel):
 # ══════════════════════════════════════════════════════════════════════
 
 @app.get("/api/status")
-def get_status(db: Session = Depends(get_db)):
+def get_status(db: Session = Depends(get_db), current_user: str = Depends(auth.get_current_user)):
     """Estado actual del bot para el dashboard."""
     state = db.query(BotState).first()
     config = db.query(GridConfig).filter(GridConfig.is_active == True).first()
@@ -127,7 +130,7 @@ def get_status(db: Session = Depends(get_db)):
 
 
 @app.post("/api/grid/start")
-def start_grid(req: GridStartRequest, user=Depends(get_current_user), db: Session = Depends(get_db)):
+def start_grid(req: GridStartRequest, db: Session = Depends(get_db), current_user: str = Depends(auth.get_current_user)):
     """Inicia el bot con la configuración de grid especificada."""
     if engine.running:
         raise HTTPException(400, detail="El bot ya está corriendo. Detenlo primero.")
@@ -149,7 +152,7 @@ def start_grid(req: GridStartRequest, user=Depends(get_current_user), db: Sessio
 
 
 @app.post("/api/grid/stop")
-def stop_grid(user=Depends(get_current_user), db: Session = Depends(get_db)):
+def stop_grid(db: Session = Depends(get_db), current_user: str = Depends(auth.get_current_user)):
     """Detiene el bot y cancela todas las órdenes."""
     engine.stop()
     state = db.query(BotState).first()
@@ -160,14 +163,14 @@ def stop_grid(user=Depends(get_current_user), db: Session = Depends(get_db)):
 
 
 @app.post("/api/grid/emergency-stop")
-def emergency_stop(user=Depends(get_current_user)):
+def emergency_stop(current_user: str = Depends(auth.get_current_user)):
     """Para el bot inmediatamente (panic button)."""
     engine.emergency_stop()
     return {"ok": True, "message": "🚨 Emergency stop ejecutado."}
 
 
 @app.post("/api/mode")
-def switch_mode(req: ModeRequest, user=Depends(get_current_user), db: Session = Depends(get_db)):
+def switch_mode(req: ModeRequest, db: Session = Depends(get_db), current_user: str = Depends(auth.get_current_user)):
     """Cambia el modo SIMULATION ↔ REAL."""
     if req.mode not in ("SIMULATION", "REAL"):
         raise HTTPException(400, detail="Modo inválido. Usa SIMULATION o REAL.")
@@ -183,7 +186,7 @@ def switch_mode(req: ModeRequest, user=Depends(get_current_user), db: Session = 
 
 
 @app.get("/api/orders")
-def get_orders(limit: int = 50, db: Session = Depends(get_db)):
+def get_orders(limit: int = 50, db: Session = Depends(get_db), current_user: str = Depends(auth.get_current_user)):
     """Últimas órdenes (abiertas y cerradas)."""
     orders = db.query(GridOrder).order_by(GridOrder.created_at.desc()).limit(limit).all()
     return [

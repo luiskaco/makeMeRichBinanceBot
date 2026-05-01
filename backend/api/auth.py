@@ -5,7 +5,6 @@ import bcrypt
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from utils.limiter import limiter
 from sqlalchemy.orm import Session
 from db.database import get_db
 from db import models
@@ -61,8 +60,7 @@ def create_admin_if_not_exists(db: Session):
         db.refresh(admin)
 
 @router.post("/api/login")
-@limiter.limit("5/minute")
-def login_for_access_token(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.username == form_data.username).first()
     if not user or not verify_password(form_data.password, user.password_hash):
         raise HTTPException(
@@ -174,9 +172,7 @@ def logout(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     return {"message": "Logged out successfully"}
 
 @router.post("/api/users/change_password")
-@limiter.limit("5/minute")
 def change_password(
-    request: Request,
     payload: ChangePasswordRequest, 
     current_user: models.User = Depends(get_current_user), 
     db: Session = Depends(get_db)

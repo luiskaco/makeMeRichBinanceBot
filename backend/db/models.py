@@ -2,8 +2,16 @@
 models.py — Base de datos del Grid Trading Bot
 """
 from datetime import datetime, timezone
-from sqlalchemy import Column, Integer, Float, String, Boolean, DateTime, Text
+from sqlalchemy import Column, Integer, Float, String, Boolean, DateTime, Text, Enum
 from .database import Base
+import enum
+
+
+class RoleEnum(enum.Enum):
+    admin = "admin"
+    operator = "operator"
+    viewer = "viewer"
+
 
 
 def utcnow():
@@ -84,3 +92,30 @@ class BotState(Base):
     last_tick_at = Column(DateTime(timezone=True), nullable=True)
     started_at = Column(DateTime(timezone=True), nullable=True)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, unique=True, index=True)
+    password_hash = Column(String)
+    role = Column(Enum(RoleEnum), default=RoleEnum.viewer)
+    must_change_password = Column(Boolean, default=True)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, index=True)
+    action = Column(String)
+    module = Column(String)
+    severity = Column(String)
+    timestamp = Column(DateTime(timezone=True), default=utcnow)
+
+
+class RevokedToken(Base):
+    __tablename__ = "revoked_tokens"
+    id = Column(Integer, primary_key=True, index=True)
+    jti = Column(String, index=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow)
+

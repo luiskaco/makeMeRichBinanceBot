@@ -1,34 +1,64 @@
 # 03_SYSTEM_SPEC - Especificaciones del Sistema
 
-## 1. Arquitectura del Sistema
-El bot se divide en tres componentes principales dentro del directorio `backend/`:
+## 1. Estructura de Directorios Real
+```text
+backend/
+  api/
+    __init__.py
+    auth.py
+    main.py
+  bot/
+    __init__.py
+    exchange_client.py
+    grid_engine.py
+    state_machine.py
+    strategy.py
+  db/
+    __init__.py
+    database.py
+    models.py
+  frontend/
+    index.html
+  scratch/
+    test_binance_connection.py
+  .env
+  .env.example
+  requirements.txt
+```
 
-### A. Motor de Trading (`bot/`)
-*   **`engine.py`**: El bucle principal que monitorea el precio de Binance y gestiona las órdenes de compra/venta del grid.
-*   **`binance_client.py`**: Wrapper sobre `python-binance` para gestionar la autenticación y llamadas a la API.
-*   **`grid_logic.py`**: Módulo encargado de calcular los niveles de precio, el tamaño de las órdenes y la equidistancia del grid.
+## 2. Configuración (Variables de Entorno)
+Las variables de entorno mínimas se definen en `.env` (referencia `.env.example`):
+- `BINANCE_API_KEY`: Llave pública de Binance.
+- `BINANCE_API_SECRET`: Secreto de la API de Binance.
+- `LOG_LEVEL`: Nivel de detalle de los logs (ej. `INFO`, `DEBUG`).
 
-### B. API de Control (`api/`)
-*   **`main.py`**: Servidor FastAPI que expone endpoints para:
-    *   Consultar el estado del bot.
-    *   Modificar parámetros del grid en caliente.
-    *   Activar el Kill Switch.
-*   **WebSockets**: Stream en tiempo real para enviar actualizaciones de precio y órdenes ejecutadas al frontend.
+*Nota: La configuración de riesgo y capital se maneja dinámicamente vía UI e base de datos, no por `.env`.*
 
-### C. Persistencia (`db/`)
-*   **`models.py`**: Definiciones de tablas (SQLAlchemy) para:
-    *   `GridConfig`: Configuración actual.
-    *   `Orders`: Historial de órdenes ejecutadas.
-    *   `AuditLogs`: Registro de eventos críticos del sistema.
+## 3. Endpoints (FastAPI)
+Los siguientes son los endpoints reales disponibles en `backend/api/main.py`:
 
-## 2. Flujo de Datos
-1.  El bot arranca y lee las credenciales del `.env`.
-2.  Sincroniza el balance actual de USDT y BTC desde Binance.
-3.  Calcula los niveles del grid según la configuración en DB.
-4.  Entra en un bucle de monitoreo vía WebSockets de Binance para reaccionar al precio.
-5.  Cuando se ejecuta una orden, se registra en DB y se notifica al dashboard.
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| GET | `/api/health` | Verifica si el servicio está levantado. |
+| GET | `/api/status` | Devuelve el estado global del bot, configuración de grid activa, métricas (P&L, profit diario, ciclos) y precio actual. |
+| POST | `/api/mode` | Cambia el modo entre `SIMULATION` y `REAL`. |
+| GET | `/api/grid/preview` | Genera una vista previa del cálculo de niveles del Grid basado en parámetros sin activarlo. (Sin autenticación obligatoria). |
+| POST | `/api/grid/start` | Inicia el motor de grid trading con rango, niveles y capital. |
+| POST | `/api/grid/stop` | Detiene el motor del bot y cancela órdenes de forma segura. |
+| POST | `/api/grid/emergency-stop` | Panic Button: Ejecuta un alto total e inmediato de todas las acciones del motor de trading. |
+| GET | `/api/orders` | Retorna el listado de las últimas órdenes (abiertas y cerradas). |
 
-## 3. Endpoints Principales (REST)
-*   `GET /api/status`: Estado actual del grid y P&L.
-*   `POST /api/config`: Actualizar rango de precios o niveles.
-*   `POST /api/action/stop`: Detener el bot y cancelar órdenes abiertas.
+## 4. Flujo de Arranque del Sistema
+1. `main.py` levanta el servidor FastAPI.
+2. Contexto asíncrono (`lifespan`): Se inicializa la base de datos (se crean tablas si no existen) y se asegura que haya una instancia global de `BotState`.
+3. Se monta el router de la API y el directorio estático del frontend (`frontend/index.html`).
+4. El Frontend hace polling de `/api/status` para renderizar el panel visual en el navegador.
+
+## 5. Observabilidad
+Logging nativo de Python configurado desde `main.py`:
+- Logs en consola estructurados con timestamp, nivel y nombre del componente.
+- Eventos importantes del bot se guardan en la tabla `BotLog` de SQLite para presentarse visualmente en la UI del Dashboard.
+
+## 6. Seguridad (Básica)
+- Las claves de API de Binance se guardan exclusivamente en `.env` y no se suben al control de versiones.
+- Implementación de middlewares CORS básicos en FastAPI para manejo de UI local.

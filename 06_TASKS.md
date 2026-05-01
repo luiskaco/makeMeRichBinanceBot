@@ -1,29 +1,42 @@
 # 06_TASKS - Seguimiento de Tareas
 
 ## Fase 1: Infraestructura y Documentación 🏗️
-- [x] Crear documentación base (`01_PRD`, `02_SDD`, `03_SPEC`, `04_MODEL`, `05_ARCH`, `RULES`).
+- [x] Crear documentación base realista (`PRD`, `SDD`, `SPEC`, `MODEL`, `ARCH`, `RULES`).
+- [x] Limpiar documentación de propuestas complejas o sobre-ingeniería de IA.
 - [x] Inicializar repositorio Git y configurar remote.
-- [ ] Configurar entorno virtual y `requirements.txt`.
-- [ ] Actualizar `.env.example` con variables de Binance.
-- [ ] Estructura inicial de carpetas en `backend/`.
+- [x] Configurar entorno virtual e instalar dependencias.
+- [x] Actualizar `requirements.txt` con versiones compatibles para Python 3.10+.
+- [x] Estructura inicial de carpetas en `backend/` (`bot`, `api`, `db`, `frontend`).
+- [x] Actualizar `.env.example` con variables específicas de Binance.
 
 ## Fase 2: Conectividad y Datos 🔌
-- [ ] Implementar `BinanceClient` para autenticación REST.
-- [ ] Implementar WebSocket Manager para recibir precios en tiempo real.
-- [ ] Script de prueba de conexión y balance.
+- [x] Implementar `BinanceClient` para autenticación y órdenes REST.
+- [x] Script de prueba de conexión y balance en `scratch/test_binance_connection.py`.
+- [ ] Mover captura de datos de precio de Polling a WebSockets nativos de Binance para reducir latencia (Future Scope).
 
 ## Fase 3: Motor de Grid Trading ⚙️
-- [ ] Lógica de cálculo de niveles de Grid.
-- [ ] Implementar `Engine` para gestión de órdenes automáticas.
-- [ ] Manejo de errores y reconexión automática.
-- [ ] Lógica de "Paper Trading" (Simulación).
+- [x] Lógica de cálculo de niveles de Grid matemática (`strategy.py`).
+- [x] Implementar `GridEngine` para gestión de órdenes y estado.
+- [x] Integrar `SIMULATION` mode (Paper Trading interno) en el Engine.
+- [ ] Implementar sistema robusto de reconciliación contra discrepancias de estado por cortes de red.
 
 ## Fase 4: API y Dashboard 📊
-- [ ] Crear servidor FastAPI base.
-- [ ] Implementar WebSocket de comunicación Backend-Frontend.
-- [ ] Diseñar Dashboard con visualización de Grid y P&L.
+- [x] Crear servidor FastAPI base (`api/main.py`) con endpoints críticos.
+- [x] Endpoint `/api/grid/preview` para visualización antes de confirmar.
+- [x] Endpoints para control de estados: Start, Stop, Emergency Stop.
+- [x] Endpoint de `/api/status` completo para el frontend.
+- [x] Diseñar Dashboard HTML/JS con visualización básica.
+- [ ] Migrar comunicación Frontend <-> Backend de Polling HTTP a WebSockets locales para latencia 0 en la UI.
 
-## Fase 5: Seguridad y Pulido 🛡️
-- [ ] Implementar Kill Switch (Botón de pánico).
-- [ ] Sistema de Auditoría y Logs persistentes.
-- [ ] Pruebas finales en Testnet de Binance.
+## Fase 5: Persistencia y Riesgo 🛡️
+- [x] Lógica de Kill Switch (Emergency Stop).
+- [x] Definir modelos en SQLAlchemy SQLite (`db/models.py`).
+- [x] Asegurar persistencia de estado y órdenes para sobrevivir reinicios.
+- [ ] Pruebas exhaustivas conectando al `REAL` mode de Binance con capital ultra-bajo.
+
+---
+
+## Bitácora de Estado Actual
+* **Motor**: Operativo en modo `SIMULATION`. Capaz de calcular el grid matemáticamente y procesar niveles en memoria.
+* **API/Persistencia**: FastAPI activo, enrutado correctamente y conectándose a SQLite (`models.py` validado).
+* **Siguiente Paso Crítico**: Pruebas completas del Frontend consumiendo los endpoints y verificación de operaciones reales contra la API de Binance usando micro-capital.
