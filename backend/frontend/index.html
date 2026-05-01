@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script src="/static/lightweight-charts.js"></script>
+<script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
 <style>
   :root {
     --text-primary: #ffffff;
@@ -243,6 +243,54 @@
     animation: slideIn 0.3s forwards;
   }
   @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* Pulse Animation */
+  @keyframes pulse-green {
+    0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.4); }
+    70% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+  }
+  .pulse-active { animation: pulse-green 2s infinite; }
+
+  /* Profit Percentage Badge */
+  .profit-pct {
+    font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; margin-left: 8px;
+    vertical-align: middle; background: rgba(255,255,255,0.1);
+  }
+  .profit-pct.green { color: var(--accent-green); background: rgba(52, 211, 153, 0.1); }
+  .profit-pct.red { color: var(--accent-red); background: rgba(251, 113, 133, 0.1); }
+  
+  /* Info Tooltip */
+  .info-tooltip {
+    position: relative; display: inline-block;
+  }
+  .info-icon {
+    width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--text-secondary);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10px; cursor: help; margin-left: 6px; color: var(--text-secondary);
+    transition: 0.3s; vertical-align: middle;
+  }
+  .info-content {
+    visibility: hidden; width: 220px; background: #1e293b; color: #fff;
+    text-align: left; border-radius: 12px; padding: 16px;
+    position: absolute; z-index: 1000; bottom: 125%; left: 50%;
+    transform: translateX(-50%); opacity: 0; transition: opacity 0.3s;
+    border: 1px solid var(--glass-border); box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    font-size: 12px; line-height: 1.5;
+  }
+  .info-tooltip:hover .info-content { visibility: visible; opacity: 1; }
+  .info-step { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+
+  /* Chart Legend */
+  .chart-legend {
+    position: absolute; top: 15px; left: 15px; z-index: 100;
+    display: flex; flex-direction: column; gap: 8px;
+    background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(8px);
+    padding: 10px 14px; border-radius: 12px; border: 1px solid var(--glass-border);
+    font-size: 11px; pointer-events: none;
+  }
+  .legend-item { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
   
   .hidden { display: none !important; }
 </style>
@@ -308,8 +356,23 @@
       <span class="stat-value" id="stat-price">---</span>
     </div>
     <div class="glass-panel stat-card">
-      <span class="stat-label">Ganancia Total (P&L)</span>
-      <span class="stat-value" id="stat-profit">$0.00</span>
+      <div style="display:flex; align-items:center;">
+        <span class="stat-label">Ganancia Total (P&L)</span>
+        <div class="info-tooltip">
+          <span class="info-icon">?</span>
+          <div class="info-content">
+            <strong style="display:block; margin-bottom:10px; color:var(--accent-blue);">¿Cómo se gana dinero?</strong>
+            <div class="info-step"><span>🟢</span> <span>El bot <b>Compra</b> en un nivel bajo.</span></div>
+            <div class="info-step"><span>🔴</span> <span>El bot <b>Vende</b> en el nivel superior.</span></div>
+            <div class="info-step"><span>💰</span> <span>La diferencia se suma aquí como <b>Ganancia Realizada</b>.</span></div>
+            <p style="margin-top:8px; font-size:11px; color:var(--text-secondary);">El precio debe cruzar una línea roja para "cobrar".</p>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; align-items:baseline; margin-top:8px;">
+        <span class="stat-value" id="stat-profit">$0.00</span>
+        <span id="stat-profit-pct" class="profit-pct">0.00%</span>
+      </div>
     </div>
     <div class="glass-panel stat-card">
       <span class="stat-label">Ciclos Completados</span>
@@ -378,8 +441,15 @@
     </div>
 
     <!-- Visualizador -->
-    <div class="glass-panel">
+    <div class="glass-panel" style="position: relative;">
       <div class="panel-header">Distribución de Órdenes</div>
+      
+      <div class="chart-legend" id="chart-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#fb7185;"></span> Venta (Sell)</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#34d399;"></span> Compra (Buy)</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#60a5fa;"></span> Precio Actual</div>
+      </div>
+
       <div class="visualizer" id="grid-levels-container">
         <div style="text-align:center; padding-top: 150px; color: var(--text-secondary); font-size:14px;">
           Calcula la estrategia para previsualizar la red.
@@ -425,13 +495,14 @@ let botRunning = false;
 
 async function apiFetch(path, options = {}) {
   const token = localStorage.getItem('bot_token');
+  const headers = { 'Content-Type': 'application/json', ...options.headers };
+  
   if (token) {
-    if (!options.headers) options.headers = {};
-    options.headers['Authorization'] = `Bearer ${token}`;
+    headers['Authorization'] = `Bearer ${token}`;
   }
 
   try {
-    const r = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...options });
+    const r = await fetch(path, { ...options, headers });
     
     if (r.status === 401 && path !== '/api/login') {
       showLogin(true);
@@ -489,6 +560,7 @@ async function loadStatus() {
   const txt = document.getElementById('bot-txt');
   if (botRunning) {
     dot.style.color = 'var(--accent-green)';
+    dot.classList.add('pulse-active');
     txt.textContent = 'Activo';
     txt.style.color = 'var(--text-primary)';
     
@@ -498,6 +570,7 @@ async function loadStatus() {
     document.getElementById('btn-preview').disabled = true;
   } else {
     dot.style.color = 'currentColor';
+    dot.classList.remove('pulse-active');
     txt.textContent = 'Detenido';
     txt.style.color = 'var(--text-secondary)';
     
@@ -513,6 +586,18 @@ async function loadStatus() {
   const elProf = document.getElementById('stat-profit');
   elProf.textContent = (profit >= 0 ? '+' : '') + '$' + profit.toFixed(4);
   elProf.className = 'stat-value ' + (profit >= 0 ? 'green' : 'red');
+
+  // P&L % Calculation
+  const elPct = document.getElementById('stat-profit-pct');
+  if (d.grid_config && d.grid_config.capital) {
+    const pct = (profit / d.grid_config.capital) * 100;
+    elPct.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
+    elPct.className = 'profit-pct ' + (pct >= 0 ? 'green' : 'red');
+  } else {
+    elPct.textContent = '0.00%';
+    elPct.className = 'profit-pct';
+  }
+
   document.getElementById('stat-cycles').textContent = d.total_cycles || 0;
   document.getElementById('stat-orders').textContent = d.open_orders_count || 0;
 
@@ -546,43 +631,50 @@ let gridPriceLines = [];
 
 async function initChart() {
   const container = document.getElementById('grid-levels-container');
+  if (!container) return;
+  // Solo limpiamos si no hay canvas (para no borrar la leyenda)
+  const existingCanvas = container.querySelector('canvas');
+  if (existingCanvas) return; 
+
   container.innerHTML = ''; 
 
-  chart = LightweightCharts.createChart(container, {
-    width: container.clientWidth,
-    height: container.clientHeight,
-    layout: {
-      background: { type: 'solid', color: 'transparent' },
-      textColor: 'rgba(255, 255, 255, 0.7)',
-      fontFamily: 'Inter',
-    },
-    grid: {
-      vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
-      horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
-    },
-    rightPriceScale: { borderColor: 'rgba(255, 255, 255, 0.1)' },
-    timeScale: { borderColor: 'rgba(255, 255, 255, 0.1)', timeVisible: true },
-    crosshair: {
-      vertLine: { color: 'rgba(255, 255, 255, 0.2)' },
-      horzLine: { color: 'rgba(255, 255, 255, 0.2)' }
-    }
-  });
-
-  candlestickSeries = chart.addCandlestickSeries({
-    upColor: '#34d399', downColor: '#fb7185',
-    borderVisible: false,
-    wickUpColor: '#34d399', wickDownColor: '#fb7185',
-  });
-
-  window.addEventListener('resize', () => {
-    chart.applyOptions({ width: container.clientWidth, height: container.clientHeight });
-  });
-
   try {
+    chart = LightweightCharts.createChart(container, {
+      width: container.clientWidth,
+      height: container.clientHeight,
+      layout: {
+        background: { type: 'solid', color: 'transparent' },
+        textColor: 'rgba(255, 255, 255, 0.7)',
+        fontFamily: 'Inter',
+      },
+      grid: {
+        vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
+        horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
+      },
+      rightPriceScale: { borderColor: 'rgba(255, 255, 255, 0.1)' },
+      timeScale: { borderColor: 'rgba(255, 255, 255, 0.1)', timeVisible: true },
+      crosshair: {
+        vertLine: { color: 'rgba(255, 255, 255, 0.2)' },
+        horzLine: { color: 'rgba(255, 255, 255, 0.2)' }
+      }
+    });
+
+    candlestickSeries = chart.addCandlestickSeries({
+      upColor: '#34d399', 
+      downColor: '#fb7185',
+      borderVisible: false,
+      wickUpColor: '#34d399', 
+      wickDownColor: '#fb7185',
+    });
+
+    window.addEventListener('resize', () => {
+      chart.applyOptions({ width: container.clientWidth, height: container.clientHeight });
+    });
+
     const res = await fetch('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=150');
-    const data = await res.json();
+    if (!res.ok) throw new Error('Binance API unreachable');
     
-    // Validar y asegurar que los tiempos sean enteros estrictos
+    const data = await res.json();
     const formattedData = data.map(d => ({
       time: Math.floor(Number(d[0]) / 1000),
       open: parseFloat(d[1]),
@@ -593,8 +685,10 @@ async function initChart() {
     
     candlestickSeries.setData(formattedData);
     chart.timeScale().fitContent();
-    console.log("Klines cargadas exitosamente:", formattedData.length);
-  } catch (e) { console.error("Error loading Klines", e); }
+  } catch (e) { 
+    console.error("Error initializing chart:", e);
+    container.innerHTML = `<div style="text-align:center; padding-top: 150px; color: var(--accent-red); font-size:14px;">Error al cargar datos de mercado.<br><small>${e.message}</small></div>`;
+  }
 }
 
 function renderGridLevels(config, currentPrice) {
