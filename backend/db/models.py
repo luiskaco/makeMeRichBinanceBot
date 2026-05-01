@@ -119,3 +119,14 @@ class RevokedToken(Base):
     jti = Column(String, index=True)
     created_at = Column(DateTime(timezone=True), default=utcnow)
 
+
+class EquitySnapshot(Base):
+    """Instantánea del capital total para la gráfica de curva de patrimonio."""
+    __tablename__ = "equity_history"
+
+    id = Column(Integer, primary_key=True, index=True)
+    timestamp = Column(DateTime(timezone=True), default=utcnow)
+    total_equity_usdt = Column(Float, nullable=False)    # Balance total (USDT + valor BTC)
+    realized_profit_usdt = Column(Float, nullable=False) # Ganancia total realizada
+    mode = Column(String, default="SIMULATION")
+

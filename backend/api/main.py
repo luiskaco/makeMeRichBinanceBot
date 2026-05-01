@@ -13,13 +13,14 @@ from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 load_dotenv()
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from db.database import init_db, get_db, SessionLocal
-from db.models import BotState, GridConfig, GridOrder, BotLog
+from db.models import BotState, GridConfig, GridOrder, BotLog, EquitySnapshot
 from bot.grid_engine import GridEngine
 from bot.strategy import GridCalculator
 from bot.exchange_client import BinanceClient
@@ -217,6 +218,48 @@ def preview_grid(lower: float, upper: float, levels: int = 10, capital: float = 
         return calc.build_grid_summary(price)
     except Exception as e:
         raise HTTPException(400, detail=str(e))
+
+
+@app.get("/api/analytics")
+def get_analytics(db: Session = Depends(get_db), current_user: str = Depends(auth.get_current_user)):
+    """Métricas avanzadas para las gráficas del dashboard."""
+    
+    # 1. Daily P&L (Agrupado por fecha)
+    # Nota: Usamos date() en SQLite para agrupar por día
+    daily_stats = db.query(
+        func.date(GridOrder.filled_at).label("date"),
+        func.sum(GridOrder.cycle_profit_usdt).label("profit")
+    ).filter(
+        GridOrder.status == "FILLED",
+        GridOrder.cycle_profit_usdt > 0,
+        GridOrder.filled_at != None
+    ).group_by("date").order_by("date").all()
+    
+    daily_pnl = [{"date": d.date, "profit": round(d.profit, 4)} for d in daily_stats]
+
+    # 2. Equity History
+    equity_history = db.query(EquitySnapshot).order_by(EquitySnapshot.timestamp.asc()).all()
+    equity_data = [
+        {
+            "time": int(e.timestamp.replace(tzinfo=timezone.utc).timestamp()), 
+            "value": round(e.total_equity_usdt, 2)
+        } 
+        for e in equity_history
+    ]
+
+    # 3. Grid Heatmap (Conteo de ejecuciones por nivel)
+    heatmap_stats = db.query(
+        GridOrder.level_index,
+        func.count(GridOrder.id).label("count")
+    ).filter(GridOrder.status == "FILLED").group_by(GridOrder.level_index).all()
+    
+    heatmap = {h.level_index: h.count for h in heatmap_stats}
+
+    return {
+        "daily_pnl": daily_pnl,
+        "equity_curve": equity_data,
+        "heatmap": heatmap
+    }
 
 
 @app.get("/api/health")

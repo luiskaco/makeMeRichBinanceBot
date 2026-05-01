@@ -281,6 +281,26 @@
   .info-tooltip:hover .info-content { visibility: visible; opacity: 1; }
   .info-step { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 
+  /* Analytics Grid */
+  .analytics-grid {
+    display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px;
+  }
+  .chart-container-adv {
+    height: 300px; width: 100%; position: relative;
+  }
+  .heatmap-bar-container {
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .heatmap-row {
+    display: flex; align-items: center; gap: 12px; font-size: 12px;
+  }
+  .heatmap-bar-bg {
+    flex: 1; height: 8px; background: rgba(255,255,255,0.05); border-radius: 4px; overflow: hidden;
+  }
+  .heatmap-bar-fill {
+    height: 100%; background: var(--accent-blue); transition: width 0.6s ease;
+  }
+
   /* Chart Legend */
   .chart-legend {
     position: absolute; top: 15px; left: 15px; z-index: 100;
@@ -485,6 +505,41 @@
       </table>
     </div>
   </div>
+
+  <section id="analytics-section" style="margin-top: 24px;">
+    <div class="panel-header" style="margin-bottom: 24px;">Análisis de Rendimiento</div>
+    <div class="analytics-grid">
+      <!-- Curva de Patrimonio -->
+      <div class="glass-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
+          <span style="font-size:15px; font-weight:500;">Curva de Patrimonio (Equity)</span>
+          <span style="font-size:12px; color:var(--text-secondary);">Balance Total USDT</span>
+        </div>
+        <div id="equity-chart" class="chart-container-adv"></div>
+      </div>
+
+      <!-- Rendimiento Diario -->
+      <div class="glass-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
+          <span style="font-size:15px; font-weight:500;">Rendimiento Diario</span>
+          <span style="font-size:12px; color:var(--text-secondary);">Ganancia Realizada</span>
+        </div>
+        <div id="daily-pnl-chart" class="chart-container-adv"></div>
+      </div>
+    </div>
+
+    <!-- Heatmap de Niveles -->
+    <div class="glass-panel" style="margin-top: 24px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 24px;">
+        <span style="font-size:15px; font-weight:500;">Actividad por Niveles (Heatmap)</span>
+        <span style="font-size:12px; color:var(--text-secondary);">Frecuencia de ejecución por índice de grid</span>
+      </div>
+      <div id="heatmap-container" class="heatmap-bar-container">
+        <!-- Se llena dinámicamente -->
+        <div style="text-align:center; padding: 40px; color:var(--text-secondary);">Esperando datos de ejecución...</div>
+      </div>
+    </div>
+  </section>
 
 </main>
 
@@ -837,14 +892,93 @@ function autoFillPrice(type) {
   previewGrid();
 }
 
+let equityChart = null;
+let equitySeries = null;
+let pnlChart = null;
+let pnlSeries = null;
+
+async function initAnalyticsCharts() {
+  const equityContainer = document.getElementById('equity-chart');
+  const pnlContainer = document.getElementById('daily-pnl-chart');
+  
+  if (!equityContainer || !pnlContainer) return;
+
+  const chartOpts = {
+    layout: { background: { type: 'solid', color: 'transparent' }, textColor: 'rgba(255, 255, 255, 0.5)', fontSize: 10 },
+    grid: { vertLines: { visible: false }, horzLines: { color: 'rgba(255, 255, 255, 0.05)' } },
+    rightPriceScale: { borderVisible: false },
+    timeScale: { borderVisible: false },
+    handleScroll: false, handleScale: false,
+  };
+
+  equityChart = LightweightCharts.createChart(equityContainer, { ...chartOpts, height: 260 });
+  equitySeries = equityChart.addAreaSeries({
+    lineColor: '#60a5fa', topColor: 'rgba(96, 165, 250, 0.2)', bottomColor: 'rgba(96, 165, 250, 0.0)', lineWidth: 2,
+  });
+
+  pnlChart = LightweightCharts.createChart(pnlContainer, { ...chartOpts, height: 260 });
+  pnlSeries = pnlChart.addHistogramSeries({
+    color: '#34d399',
+  });
+
+  window.addEventListener('resize', () => {
+    equityChart.applyOptions({ width: equityContainer.clientWidth });
+    pnlChart.applyOptions({ width: pnlContainer.clientWidth });
+  });
+}
+
+async function loadAnalytics() {
+  const d = await apiFetch('/api/analytics');
+  if (!d) return;
+
+  // 1. Equity Curve
+  if (d.equity_curve && d.equity_curve.length > 0) {
+    equitySeries.setData(d.equity_curve);
+    equityChart.timeScale().fitContent();
+  }
+
+  // 2. Daily P&L
+  if (d.daily_pnl && d.daily_pnl.length > 0) {
+    const formattedPnl = d.daily_pnl.map(i => ({
+      time: i.date,
+      value: i.profit,
+      color: i.profit >= 0 ? '#34d399' : '#fb7185'
+    }));
+    pnlSeries.setData(formattedPnl);
+    pnlChart.timeScale().fitContent();
+  }
+
+  // 3. Heatmap
+  if (d.heatmap) {
+    const heatmapContainer = document.getElementById('heatmap-container');
+    const levels = Object.keys(d.heatmap).map(Number).sort((a,b) => b-a);
+    const maxCount = Math.max(...Object.values(d.heatmap), 1);
+    
+    if (levels.length > 0) {
+      heatmapContainer.innerHTML = levels.map(idx => `
+        <div class="heatmap-row">
+          <div style="width: 80px; color: var(--text-secondary)">Nivel ${idx}</div>
+          <div class="heatmap-bar-bg">
+            <div class="heatmap-bar-fill" style="width: ${(d.heatmap[idx]/maxCount)*100}%"></div>
+          </div>
+          <div style="width: 40px; text-align: right; font-family: 'JetBrains Mono'">${d.heatmap[idx]}</div>
+        </div>
+      `).join('');
+    }
+  }
+}
+
 if (!localStorage.getItem('bot_token')) {
   showLogin(true);
 } else {
   initChart();
+  initAnalyticsCharts();
   loadStatus();
   loadOrders();
+  loadAnalytics();
   setInterval(loadStatus, 4000);
   setInterval(loadOrders, 10000);
+  setInterval(loadAnalytics, 30000);
 }
 </script>
 </body>

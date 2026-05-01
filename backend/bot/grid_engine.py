@@ -11,7 +11,7 @@ import threading
 from datetime import datetime, timezone
 
 from db.database import SessionLocal
-from db.models import GridOrder, GridConfig, BotState, BotLog
+from db.models import GridOrder, GridConfig, BotState, BotLog, EquitySnapshot
 from bot.exchange_client import BinanceClient
 from bot.strategy import GridCalculator
 
@@ -261,10 +261,11 @@ class GridEngine:
             db.commit()
 
             if filled_count:
-                logger.info(
                     f"[Tick] Precio: ${current_price:,.2f} | "
                     f"FILLED: {filled_count} | Ganancia: +${profit_this_tick:.4f} USDT"
                 )
+                # Guardar snapshot inmediatamente si hubo trades
+                self._save_equity_snapshot(db, state, current_price)
             else:
                 logger.info(f"[Tick] Precio: ${current_price:,.2f} | Sin cambios")
 
@@ -292,3 +293,20 @@ class GridEngine:
         self.mode = mode
         self.exchange.set_mode(mode)
         logger.warning(f"⚡ Modo cambiado a: {mode}")
+
+    def _save_equity_snapshot(self, db, state, current_price):
+        """Guarda el balance total actual (USDT + valor de BTC) en el historial."""
+        try:
+            # En modo SIMULATION, calculamos el valor basado en profit acumulado + capital inicial
+            # En modo REAL, preguntaríamos al exchange. Por ahora simplificamos:
+            total_equity = (state.total_profit_usdt or 0) + (self.calculator.capital if self.calculator else 100)
+            
+            snapshot = EquitySnapshot(
+                total_equity_usdt=total_equity,
+                realized_profit_usdt=state.total_profit_usdt or 0.0,
+                mode=self.mode
+            )
+            db.add(snapshot)
+            # No hacemos commit aquí, el caller (tick) lo hará
+        except Exception as e:
+            logger.error(f"❌ Error guardando snapshot de patrimonio: {e}")
