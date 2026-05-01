@@ -7,6 +7,19 @@
 - Se documentó la realidad del código (`api/`, `bot/`, `db/`) y las 4 tablas funcionales en SQLAlchemy.
 - Las ideas de expansión futuras fueron movidas explícitamente a secciones de "Roadmap" para no ensuciar la documentación del MVP actual.
 
+## [1.1.0] - 2026-04-30
+### Añadido
+- **Panel de Analíticas Avanzadas**: Implementación de Curva de Patrimonio (Equity), Rendimiento Diario (Histograma) y Mapa de Calor de niveles.
+- **Persistencia de Patrimonio**: Nueva tabla `EquitySnapshot` para rastrear el balance histórico.
+- **UX Pro**: Animación de "latido" (heartbeat) en el indicador de estado y badges de P&L porcentual (%).
+- **Educación Visual**: Tooltip interactivo ("?") explicando el ciclo de ganancia (Gatillo).
+- **Leyendas en Gráfica**: Cuadro explicativo de colores (Compra, Venta, Precio Actual).
+
+### Corregido
+- **Error 422 en API**: Se corrigió un fallo en `apiFetch` que sobrescribía cabeceras y perdía el `Content-Type: application/json`.
+- **Renderizado de Gráfica**: Solucionado error `addCandlestickSeries is not a function` fijando la versión de Lightweight Charts a la 4.2.1.
+- **Foto Inicial**: El bot ahora toma una captura de capital al iniciar para evitar gráficas vacías.
+
 ## [1.0.0] - 2026-05-01
 ### Added
 - **Interfaz Neural Grid:** Rediseño completo bajo estética Glassmorphism/Premium.

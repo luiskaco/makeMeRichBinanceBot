@@ -72,6 +72,12 @@ class GridEngine:
             state.total_cycles = 0
             state.total_profit_usdt = 0.0
             db.commit()
+            
+            # Guardar foto inicial para las gráficas
+            current_price = self.exchange.get_current_price()
+            if current_price:
+                self._save_equity_snapshot(db, state, current_price)
+                db.commit()
 
         self._place_initial_orders()
         self.running = True

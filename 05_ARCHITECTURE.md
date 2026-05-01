@@ -6,6 +6,7 @@ El sistema está implementado como un monolito simple y directo para operar loca
 ```mermaid
 graph TD
     UI[Web Dashboard HTML/JS] <-->|REST API (Polling)| API[FastAPI / main.py]
+    API -->|Analíticas| ANALYTICS[Analytics Logic]
     API --> ENGINE[Grid Engine]
     API --> DB[(SQLite / models.py)]
     ENGINE --> STRAT[Strategy / Calculator]
@@ -13,6 +14,7 @@ graph TD
     ENGINE --> EX[BinanceClient Wrapper]
     EX <-->|python-binance| BINANCE[API Spot Binance]
     ENGINE --> DB
+    ANALYTICS --> DB
 ```
 
 ## 2. Descripción de Componentes
@@ -21,10 +23,11 @@ graph TD
 Es el punto de entrada principal.
 - Sirve los archivos estáticos (`index.html`, etc.).
 - Provee los endpoints REST (e.g., `/api/status`, `/api/grid/start`).
+- **Analíticas**: Nuevo endpoint `/api/analytics` que agrega datos históricos de órdenes y patrimonio para visualización avanzada.
 - Controla el ciclo de vida (startup/shutdown) del motor de trading y la conexión a base de datos.
 
 ### 2.2. Motor Core (`bot/`)
-- **`grid_engine.py`**: Bucle principal. Evalúa las condiciones del mercado, maneja el modo de Simulación y dictamina cuándo ejecutar órdenes reales a través del cliente.
+- **`grid_engine.py`**: Bucle principal. Evalúa las condiciones del mercado, maneja el modo de Simulación y dictamina cuándo ejecutar órdenes reales a través del cliente. Registra snapshots de patrimonio (`EquitySnapshot`) en cada operación.
 - **`strategy.py`**: Clases puramente matemáticas. Calculan la distribución de los precios de los niveles, el capital por nivel y estiman el P&L bruto por ciclo.
 - **`state_machine.py`**: Mantiene un registro consistente en memoria de los estados (`IDLE`, `RUNNING`, etc.) antes de volcarlos a SQLite.
 - **`exchange_client.py`**: Interfaz unificada (`BinanceClient`) que sabe cuándo ejecutar una orden de prueba en memoria (SIMULATION) o llamar a la librería `python-binance` para ejecutar capital real.
