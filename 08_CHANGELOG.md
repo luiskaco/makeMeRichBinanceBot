@@ -9,6 +9,7 @@
 - **Optimización de Gráficos**: Mejora en la disposición de leyendas y etiquetas de precios para evitar solapamientos.
 - **Mejoras de Visualización**: Nuevos indicadores laterales en tarjetas de estadísticas y barras de calor con gradientes dinámicos.
 - **Tabla de Órdenes Pro**: Implementación de resaltado de filas basado en el estado (`OPEN`, `FILLED`, `CANCELLED`) y nuevos badges de estado para una mejor diferenciación visual.
+- **Reset de Historial**: Se realizó una limpieza total de la base de datos (órdenes, analíticas y contadores de ganancia) para iniciar un nuevo ciclo de trading desde cero.
 
 ## [2026-04-30] - Refactorización de Documentación a la Realidad
 ### Cambios Mayores
