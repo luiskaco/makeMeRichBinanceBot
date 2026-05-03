@@ -42,8 +42,8 @@ Los siguientes son los endpoints reales disponibles en `backend/api/main.py`:
 | GET | `/api/health` | Verifica si el servicio está levantado. |
 | GET | `/api/status` | Devuelve el estado global del bot, configuración de grid activa, métricas (P&L, profit diario, ciclos) y precio actual. |
 | POST | `/api/mode` | Cambia el modo entre `SIMULATION` y `REAL`. |
-| GET | `/api/grid/preview` | Genera una vista previa del cálculo de niveles del Grid basado en parámetros sin activarlo. (Sin autenticación obligatoria). |
-| POST | `/api/grid/start` | Inicia el motor de grid trading con rango, niveles y capital. |
+| GET | `/api/grid/preview` | Genera una vista previa de niveles. Soporta `grid_type` (arithmetic/geometric). |
+| POST | `/api/grid/start` | Inicia el motor de grid trading. Recibe: rango, niveles, capital, `grid_type`, `stop_loss` y `take_profit`. |
 | POST | `/api/grid/stop` | Detiene el motor del bot y cancela órdenes de forma segura. |
 | POST | `/api/grid/emergency-stop` | Panic Button: Ejecuta un alto total e inmediato de todas las acciones del motor de trading. |
 | GET | `/api/orders` | Retorna el listado de las últimas órdenes (abiertas y cerradas). |

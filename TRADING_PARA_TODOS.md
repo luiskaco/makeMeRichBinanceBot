@@ -23,11 +23,20 @@ Imagina que eres un comerciante de manzanas.
 *   **Niveles del Grid:** Es cuántas "trampas" quieres poner. 
     *   *Pocos niveles:* Espera a movimientos grandes para ganar dinero.
     *   *Muchos niveles:* Atrapa cada pequeño centavo de movimiento, pero necesitas repartir más tu dinero.
+*   **Stop Loss (Cierre de Seguridad):** Es tu "paracaídas". Si el precio baja de este nivel, el bot vende todo y se apaga para que no pierdas más si el mercado sigue cayendo.
+*   **Take Profit (Cierre de Ganancia):** Es tu "meta". Si el precio sube hasta aquí, el bot cobra todas las ganancias y se detiene, dándote la victoria.
 *   **Capital Total:** Es el dinero que le das al bot para que trabaje. **Regla de oro:** Nunca uses dinero que necesites para pagar la renta.
 
 ---
 
-### 3. El Gráfico (Tu Mapa de Guerra) 📊
+### 3. Aritmético vs. Geométrico (¿Cuál elegir?) 🧠
+Esta es la parte "inteligente" de tu bot.
+*   **Grid Aritmético (El Clásico):** Las órdenes se ponen a la misma distancia en dólares (ej: cada $100). Es ideal si el rango es pequeño y crees que el precio no se moverá demasiado.
+*   **Grid Geométrico (El Profesional):** Las órdenes se ponen a la misma distancia **porcentual** (ej: cada 1%). Esto es mejor porque, sin importar si el precio sube o baja mucho, tu ganancia por cada operación siempre será la misma en proporción. Es la opción recomendada para la mayoría.
+
+---
+
+### 4. El Gráfico (Tu Mapa de Guerra) 📊
 En el gráfico verás:
 *   **Líneas Verdes:** Son órdenes de compra "puestas". Si el precio las toca, el bot compra automáticamente.
 *   **Líneas Rojas:** Son órdenes de venta. Si el precio sube y las toca, el bot vende lo que compró antes y te entrega tu ganancia.

@@ -26,8 +26,8 @@ Maneja las peticiones HTTP del frontend.
 
 ### 4.2. `bot/` (Core Trading Logic)
 El corazón del bot. No debe depender de los endpoints de la API.
-- `grid_engine.py`: El orquestador que maneja el ciclo de vida del bot (start, stop), inyecta los niveles y simula operaciones.
-- `strategy.py`: Lógica pura matemática (cálculo de rangos, tamaños de orden y proyecciones de P&L).
+- `grid_engine.py`: El orquestador que maneja el ciclo de vida del bot (start, stop), monitorea Stop Loss / Take Profit, inyecta los niveles y simula operaciones.
+- `strategy.py`: Lógica pura matemática. Soporta estrategias **Aritméticas** (distancia fija en $) y **Geométricas** (distancia porcentual constante).
 - `state_machine.py`: Control de transiciones válidas.
 - `exchange_client.py`: Wrapper sobre `python-binance` para abstraer operaciones en REAL vs SIMULATION.
 

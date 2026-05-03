@@ -80,6 +80,9 @@ class GridStartRequest(BaseModel):
     levels: int = 10
     capital: float
     pair: str = "BTCUSDT"
+    grid_type: str = "arithmetic"  # arithmetic | geometric
+    stop_loss: float = None
+    take_profit: float = None
 
 
 class ModeRequest(BaseModel):
@@ -126,6 +129,9 @@ def get_status(db: Session = Depends(get_db), current_user: str = Depends(auth.g
             "upper": config.upper_price,
             "levels": config.levels,
             "capital": config.capital_usdt,
+            "grid_type": config.grid_type,
+            "stop_loss": config.stop_loss_price,
+            "take_profit": config.take_profit_price,
         } if config else None,
     }
 
@@ -142,6 +148,9 @@ def start_grid(req: GridStartRequest, db: Session = Depends(get_db), current_use
             levels=req.levels,
             capital=req.capital,
             pair=req.pair,
+            grid_type=req.grid_type,
+            sl=req.stop_loss,
+            tp=req.take_profit
         )
         state = db.query(BotState).first()
         if state:
@@ -209,10 +218,10 @@ def get_orders(limit: int = 50, db: Session = Depends(get_db), current_user: str
 
 
 @app.get("/api/grid/preview")
-def preview_grid(lower: float, upper: float, levels: int = 10, capital: float = 100, pair: str = "BTCUSDT"):
+def preview_grid(lower: float, upper: float, levels: int = 10, capital: float = 100, pair: str = "BTCUSDT", grid_type: str = "arithmetic"):
     """Vista previa del grid antes de iniciarlo (sin autenticación)."""
     try:
-        calc = GridCalculator(lower, upper, levels, capital, pair)
+        calc = GridCalculator(lower, upper, levels, capital, pair, grid_type)
         client = BinanceClient(mode="SIMULATION")
         price = client.get_current_price() or (lower + upper) / 2
         return calc.build_grid_summary(price)

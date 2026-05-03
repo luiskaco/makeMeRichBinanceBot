@@ -20,6 +20,9 @@ Mantiene la configuración actual con la que está operando el motor. Solo debe 
 | `capital_usdt` | Float | Capital asignado para el grid. |
 | `is_active` | Boolean | Determina si esta configuración es la que está corriendo actualmente. |
 | `mode` | String | `SIMULATION` o `REAL`. |
+| `grid_type` | String | `arithmetic` o `geometric`. |
+| `stop_loss_price` | Float Nullable | Precio de salida por seguridad. |
+| `take_profit_price` | Float Nullable | Precio de salida por objetivo de ganancia. |
 | `created_at` | DateTime UTC | Creación. |
 | `updated_at` | DateTime UTC | Última modificación. |
 

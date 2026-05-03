@@ -18,7 +18,7 @@ class GridCalculator:
     - Capital disponible en USDT
     """
 
-    def __init__(self, lower: float, upper: float, levels: int, capital: float, pair: str = "BTCUSDT"):
+    def __init__(self, lower: float, upper: float, levels: int, capital: float, pair: str = "BTCUSDT", grid_type: str = "arithmetic"):
         if lower >= upper:
             raise ValueError("El precio mínimo debe ser menor que el máximo")
         if levels < 2:
@@ -31,13 +31,20 @@ class GridCalculator:
         self.levels = levels
         self.capital = capital
         self.pair = pair
+        self.grid_type = grid_type
 
-        # Espaciado entre niveles (aritmético)
-        self.step = (upper - lower) / levels
+        if self.grid_type == "geometric":
+            # Ratio para grid geométrico: P_n = P_0 * (1 + r)^n
+            # (upper/lower) = (1+r)^levels => 1+r = (upper/lower)^(1/levels)
+            self.ratio = (upper / lower) ** (1 / levels)
+            self.step = (self.ratio - 1) * 100 # Porcentaje
+        else:
+            # Espaciado entre niveles (aritmético)
+            self.step = (upper - lower) / levels
 
         logger.info(
-            f"Grid configurado: ${lower:,.0f} → ${upper:,.0f} | "
-            f"{levels} niveles | Paso: ${self.step:,.2f} | Capital: ${capital:.2f} USDT"
+            f"Grid {self.grid_type} configurado: ${lower:,.0f} → ${upper:,.0f} | "
+            f"{levels} niveles | Paso: {'{:.2f}%'.format(self.step) if self.grid_type == 'geometric' else '${:,.2f}'.format(self.step)} | Capital: ${capital:.2f} USDT"
         )
 
     @property
@@ -47,6 +54,8 @@ class GridCalculator:
 
     def get_price_levels(self) -> list[float]:
         """Retorna la lista de precios para cada nivel del grid, de menor a mayor."""
+        if self.grid_type == "geometric":
+            return [round(self.lower * (self.ratio ** i), 2) for i in range(self.levels + 1)]
         return [round(self.lower + i * self.step, 2) for i in range(self.levels + 1)]
 
     def get_quantity_at_price(self, price: float) -> float:
@@ -55,15 +64,21 @@ class GridCalculator:
 
     def get_spread_pct(self) -> float:
         """Porcentaje de ganancia bruta por ciclo completo (compra + venta)."""
+        if self.grid_type == "geometric":
+            return round(self.step, 4)
         return round((self.step / self.lower) * 100, 4)
 
     def estimate_daily_profit(self, cycles_per_day: float = 5.0) -> dict:
         """
         Estimación de ganancia diaria basada en ciclos esperados.
         Un ciclo = una compra ejecutada + una venta ejecutada en el siguiente nivel.
-        Para BTC/USDT con 5-10% volatilidad diaria, se esperan 5-15 ciclos.
         """
-        profit_per_cycle = self.step * self.get_quantity_at_price(self.lower)
+        if self.grid_type == "geometric":
+            # En geométrica, cada ciclo gana (Ratio - 1) * Capital_en_ese_nivel
+            profit_per_cycle = (self.ratio - 1) * self.usdt_per_level
+        else:
+            profit_per_cycle = self.step * self.get_quantity_at_price(self.lower)
+            
         daily_profit = profit_per_cycle * cycles_per_day
         daily_pct = (daily_profit / self.capital) * 100
 
@@ -86,6 +101,7 @@ class GridCalculator:
             "lower": self.lower,
             "upper": self.upper,
             "levels": self.levels,
+            "grid_type": self.grid_type,
             "step": round(self.step, 2),
             "capital": self.capital,
             "usdt_per_level": round(self.usdt_per_level, 4),

@@ -40,21 +40,24 @@ class GridEngine:
     # Control de ciclo de vida
     # ------------------------------------------------------------------
 
-    def start(self, lower: float, upper: float, levels: int, capital: float, pair: str = "BTCUSDT"):
+    def start(self, lower: float, upper: float, levels: int, capital: float, pair: str = "BTCUSDT", grid_type: str = "arithmetic", sl: float = None, tp: float = None):
         """Inicia el bot con la configuración del grid dada."""
         if self.running:
             logger.warning("El bot ya está corriendo.")
             return
 
-        logger.info(f"🚀 Iniciando Grid Bot | {pair} | ${lower:,} → ${upper:,} | {levels} niveles")
-        self.calculator = GridCalculator(lower, upper, levels, capital, pair)
+        logger.info(f"🚀 Iniciando Grid Bot {grid_type} | {pair} | ${lower:,} → ${upper:,} | {levels} niveles")
+        self.calculator = GridCalculator(lower, upper, levels, capital, pair, grid_type)
+        self.stop_loss = sl
+        self.take_profit = tp
 
         # Persistir configuración
         with SessionLocal() as db:
             db.query(GridConfig).update({"is_active": False})
             config = GridConfig(
                 pair=pair, lower_price=lower, upper_price=upper,
-                levels=levels, capital_usdt=capital, mode=self.mode
+                levels=levels, capital_usdt=capital, mode=self.mode,
+                grid_type=grid_type, stop_loss_price=sl, take_profit_price=tp
             )
             db.add(config)
             db.commit()
@@ -183,6 +186,17 @@ class GridEngine:
         if not current_price:
             return
 
+        # Verificar Stop Loss / Take Profit
+        if self.stop_loss and current_price <= self.stop_loss:
+            logger.warning(f"🚨 STOP LOSS ALCANZADO: ${current_price:,.2f} <= ${self.stop_loss:,.2f}")
+            self.stop()
+            return
+        
+        if self.take_profit and current_price >= self.take_profit:
+            logger.info(f"💰 TAKE PROFIT ALCANZADO: ${current_price:,.2f} >= ${self.take_profit:,.2f}")
+            self.stop()
+            return
+
         now = datetime.now(timezone.utc)
 
         with SessionLocal() as db:
@@ -207,7 +221,11 @@ class GridEngine:
                 # Colocar orden contraparte
                 if order.side == "BUY":
                     # Se ejecutó una compra → colocar venta en el nivel superior
-                    sell_price = round(order.price + self.calculator.step, 2)
+                    if self.calculator.grid_type == "geometric":
+                        sell_price = round(order.price * self.calculator.ratio, 2)
+                    else:
+                        sell_price = round(order.price + self.calculator.step, 2)
+                    
                     if sell_price <= self.calculator.upper:
                         resp = self.exchange.place_limit_sell(sell_price, order.quantity)
                         if resp:
@@ -227,7 +245,11 @@ class GridEngine:
 
                 else:  # SELL
                     # Se ejecutó una venta → colocar compra en el nivel inferior
-                    buy_price = round(order.price - self.calculator.step, 2)
+                    if self.calculator.grid_type == "geometric":
+                        buy_price = round(order.price / self.calculator.ratio, 2)
+                    else:
+                        buy_price = round(order.price - self.calculator.step, 2)
+                        
                     if buy_price >= self.calculator.lower:
                         qty = self.calculator.get_quantity_at_price(buy_price)
                         cycle_profit = round((order.price - buy_price) * qty, 6)

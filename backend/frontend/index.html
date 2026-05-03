@@ -456,6 +456,21 @@
           <label>Capital Total (USDT)</label>
           <input type="number" class="input-field" id="cfg-capital" value="100" step="10">
         </div>
+        <div class="input-wrapper">
+          <label>Tipo de Grid</label>
+          <select class="input-field" id="cfg-type">
+            <option value="arithmetic">Aritmético</option>
+            <option value="geometric">Geométrico</option>
+          </select>
+        </div>
+        <div class="input-wrapper">
+          <label>Stop Loss (Precio USDT)</label>
+          <input type="number" class="input-field" id="cfg-sl" placeholder="Opcional">
+        </div>
+        <div class="input-wrapper">
+          <label>Take Profit (Precio USDT)</label>
+          <input type="number" class="input-field" id="cfg-tp" placeholder="Opcional">
+        </div>
       </div>
 
       <div class="preview-box">
@@ -697,10 +712,13 @@ async function loadStatus() {
     document.getElementById('cfg-upper').value = d.grid_config.upper;
     document.getElementById('cfg-levels').value = d.grid_config.levels;
     document.getElementById('cfg-capital').value = d.grid_config.capital;
+    document.getElementById('cfg-type').value = d.grid_config.grid_type || 'arithmetic';
+    document.getElementById('cfg-sl').value = d.grid_config.stop_loss || '';
+    document.getElementById('cfg-tp').value = d.grid_config.take_profit || '';
     renderGridLevels(d.grid_config, d.current_price);
   }
 
-  ['cfg-lower', 'cfg-upper', 'cfg-levels', 'cfg-capital'].forEach(id => {
+  ['cfg-lower', 'cfg-upper', 'cfg-levels', 'cfg-capital', 'cfg-type', 'cfg-sl', 'cfg-tp'].forEach(id => {
     document.getElementById(id).disabled = botRunning;
   });
 }
@@ -784,10 +802,12 @@ function renderGridLevels(config, currentPrice) {
   gridPriceLines.forEach(line => candlestickSeries.removePriceLine(line));
   gridPriceLines = [];
 
-  const step = (config.upper - config.lower) / config.levels;
+  const isGeometric = config.grid_type === 'geometric';
+  const ratio = isGeometric ? (config.upper / config.lower) ** (1 / config.levels) : 0;
+  const step = isGeometric ? 0 : (config.upper - config.lower) / config.levels;
   
   for (let i = 0; i <= config.levels; i++) {
-    const price = +(config.lower + i * step).toFixed(2);
+    const price = isGeometric ? +(config.lower * (ratio ** i)).toFixed(2) : +(config.lower + i * step).toFixed(2);
     let color = '#34d399'; 
     let title = 'Buy';
     
@@ -817,8 +837,9 @@ async function previewGrid() {
   const upper = document.getElementById('cfg-upper').value;
   const levels = document.getElementById('cfg-levels').value;
   const capital = document.getElementById('cfg-capital').value;
+  const grid_type = document.getElementById('cfg-type').value;
   
-  const d = await apiFetch(`/api/grid/preview?lower=${lower}&upper=${upper}&levels=${levels}&capital=${capital}`);
+  const d = await apiFetch(`/api/grid/preview?lower=${lower}&upper=${upper}&levels=${levels}&capital=${capital}&grid_type=${grid_type}`);
   if (!d || d.detail) {
       toast('Error al calcular grid', 'error');
       return;
@@ -829,7 +850,7 @@ async function previewGrid() {
   document.getElementById('prev-profit').innerHTML = `+$${d.projections.profit_per_cycle_usdt}`;
   document.getElementById('prev-daily').innerHTML = `~$${d.projections.estimated_daily_profit_usdt}`;
   
-  renderGridLevels({ lower: +lower, upper: +upper, levels: +levels }, d.current_price || ((+lower)+(+upper))/2);
+  renderGridLevels({ lower: +lower, upper: +upper, levels: +levels, grid_type: grid_type }, d.current_price || ((+lower)+(+upper))/2);
 }
 
 async function startBot() {
@@ -837,10 +858,13 @@ async function startBot() {
   const upper = +document.getElementById('cfg-upper').value;
   const levels = +document.getElementById('cfg-levels').value;
   const capital = +document.getElementById('cfg-capital').value;
+  const grid_type = document.getElementById('cfg-type').value;
+  const stop_loss = document.getElementById('cfg-sl').value ? +document.getElementById('cfg-sl').value : null;
+  const take_profit = document.getElementById('cfg-tp').value ? +document.getElementById('cfg-tp').value : null;
   
   const d = await apiFetch('/api/grid/start', {
     method: 'POST',
-    body: JSON.stringify({ lower, upper, levels, capital, pair: 'BTCUSDT' })
+    body: JSON.stringify({ lower, upper, levels, capital, pair: 'BTCUSDT', grid_type, stop_loss, take_profit })
   });
   
   if (d?.ok) toast('Estrategia iniciada correctamente.');

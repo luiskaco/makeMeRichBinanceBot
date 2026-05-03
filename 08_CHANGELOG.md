@@ -1,5 +1,18 @@
 # 08_CHANGELOG - Registro de Cambios
 
+## [2026-05-02] - Mejoras de Rentabilidad y Gestión de Riesgo
+### Añadido
+- **Grid Geométrico:** Implementación de cálculo de niveles mediante progresión geométrica (distancia porcentual constante) en `strategy.py`.
+- **Protección de Capital:** Incorporación de lógica de **Stop Loss** y **Take Profit** en el motor `GridEngine`, con cierre automático de operaciones.
+- **Campos de Configuración:** Nuevas columnas en la tabla `grid_config` para persistir el tipo de grid y niveles de salida.
+- **UI Avanzada:** Selector de tipo de grid y entradas para SL/TP en el dashboard. Actualización del visualizador de niveles para soportar ambos modos.
+- **Documentación de Estrategia:** Creación de `ESTRATEGIAS_RENTABILIDAD.md` con guías para optimizar el bot.
+
+### Cambios
+- **Actualización de API:** El endpoint `/api/grid/start` ahora procesa los nuevos parámetros de riesgo y estrategia.
+- **Reset de DB:** Se requirió la eliminación manual de `grid_bot.db` para aplicar el nuevo esquema de base de datos.
+
+
 ## [2026-05-01] - Bugfix y Mejora UX Premium
 ### Corregido
 - **IndentationError en GridEngine**: Se restauró la llamada a `logger.info(` en `grid_engine.py` (línea 272) que causaba el fallo de arranque de `uvicorn`.

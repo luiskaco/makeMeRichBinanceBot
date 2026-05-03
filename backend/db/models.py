@@ -32,6 +32,9 @@ class GridConfig(Base):
     created_at = Column(DateTime(timezone=True), default=utcnow)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
     mode = Column(String, default="SIMULATION")  # SIMULATION | REAL
+    grid_type = Column(String, default="arithmetic")  # arithmetic | geometric
+    stop_loss_price = Column(Float, nullable=True)
+    take_profit_price = Column(Float, nullable=True)
 
 
 class GridOrder(Base):
