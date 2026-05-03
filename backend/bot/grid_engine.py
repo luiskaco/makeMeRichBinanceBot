@@ -88,6 +88,39 @@ class GridEngine:
         self._thread.start()
         logger.info("✅ Grid Engine iniciado.")
 
+    def resume(self):
+        """Intenta reanudar el bot si hay una configuración activa en la DB."""
+        if self.running:
+            return
+
+        with SessionLocal() as db:
+            state = db.query(BotState).first()
+            if not state or state.status != "RUNNING":
+                return
+
+            config = db.query(GridConfig).filter(GridConfig.is_active == True).order_by(GridConfig.created_at.desc()).first()
+            if not config:
+                logger.warning("⚠️ El estado es RUNNING pero no hay GridConfig activo. Reseteando a IDLE.")
+                state.status = "IDLE"
+                db.commit()
+                return
+
+            logger.info(f"🔄 Reanudando Grid Bot: {config.pair} | {config.lower_price} - {config.upper_price}")
+            self.mode = config.mode
+            self.exchange.set_mode(self.mode)
+            self.calculator = GridCalculator(
+                config.lower_price, config.upper_price, config.levels, 
+                config.capital_usdt, config.pair, config.grid_type
+            )
+            self.stop_loss = config.stop_loss_price
+            self.take_profit = config.take_profit_price
+            self._config_id = config.id
+            
+            self.running = True
+            self._thread = threading.Thread(target=self._run_loop, daemon=True)
+            self._thread.start()
+            logger.info("✅ Grid Engine reanudado exitosamente.")
+
     def stop(self):
         """Detiene el bot y cancela todas las órdenes abiertas."""
         if not self.running:

@@ -49,6 +49,10 @@ async def lifespan(app: FastAPI):
             db.add(BotState())
             db.commit()
         auth.create_admin_if_not_exists(db)
+    
+    # Intentar reanudar si el bot estaba corriendo
+    engine.resume()
+    
     logger.info("✅ Grid Trading Bot API iniciada.")
     yield
     if engine.running:
@@ -142,6 +146,16 @@ def start_grid(req: GridStartRequest, db: Session = Depends(get_db), current_use
     if engine.running:
         raise HTTPException(400, detail="El bot ya está corriendo. Detenlo primero.")
     try:
+        # Validación de seguridad para SL y TP
+        client = BinanceClient(mode=state.mode if state else "SIMULATION")
+        current_p = client.get_current_price()
+        
+        if req.stop_loss and current_p <= req.stop_loss:
+            raise HTTPException(400, detail=f"El Stop Loss (${req.stop_loss}) no puede estar por encima del precio actual (${current_p}). El bot se cerraría de inmediato.")
+        
+        if req.take_profit and current_p >= req.take_profit:
+            raise HTTPException(400, detail=f"El Take Profit (${req.take_profit}) no puede estar por debajo del precio actual (${current_p}). El bot se cerraría de inmediato.")
+
         engine.start(
             lower=req.lower,
             upper=req.upper,
