@@ -113,7 +113,9 @@ Para que el bot no se apague al cerrar la ventana de SSH, usamos `screen`.
 1. **Crear sesión:** `screen -S bot`
 2. **Salir de la sesión (sin apagar el bot):** Presiona `Ctrl + A` y luego `D`.
 3. **Volver a entrar:** `screen -r bot`
-4. **Listar sesiones activas:** `screen -ls`
+4. **Volver a entrar si aparece como "Attached":** `screen -d -r bot`
+   *(Usa esto si el comando normal te da error o si la sesión se quedó bloqueada).*
+5. **Listar sesiones activas:** `screen -ls`
 
 ### Cómo detener el bot y hacer cambios
 
