@@ -145,6 +145,9 @@ def start_grid(req: GridStartRequest, db: Session = Depends(get_db), current_use
     """Inicia el bot con la configuración de grid especificada."""
     if engine.running:
         raise HTTPException(400, detail="El bot ya está corriendo. Detenlo primero.")
+    
+    state = db.query(BotState).first()
+    
     try:
         # Validación de seguridad para SL y TP
         client = BinanceClient(mode=state.mode if state else "SIMULATION")
@@ -166,7 +169,6 @@ def start_grid(req: GridStartRequest, db: Session = Depends(get_db), current_use
             sl=req.stop_loss,
             tp=req.take_profit
         )
-        state = db.query(BotState).first()
         if state:
             state.status = "RUNNING"
             db.commit()
