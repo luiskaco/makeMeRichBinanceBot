@@ -339,30 +339,42 @@
 
   /* ── RESPONSIVE DESIGN ── */
   @media (max-width: 1200px) {
-    main { max-width: 100%; margin: 20px auto; }
-    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    main { padding: 0 15px; margin: 20px auto; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 15px; }
   }
 
   @media (max-width: 992px) {
-    header { padding: 20px; flex-direction: column; gap: 20px; text-align: center; }
-    .content-grid { grid-template-columns: 1fr; }
-    .analytics-grid { grid-template-columns: 1fr; }
-    .visualizer { height: 350px; }
+    header { padding: 15px 20px; flex-direction: column; gap: 15px; text-align: center; }
+    .brand { flex-direction: column; gap: 8px; }
+    .content-grid { grid-template-columns: 1fr; gap: 20px; }
+    .analytics-grid { grid-template-columns: 1fr; gap: 20px; }
+    .visualizer { height: 320px; }
+    .stat-value { font-size: 24px; }
   }
 
   @media (max-width: 640px) {
+    body { padding-bottom: 40px; }
+    main { gap: 15px; }
     .stats-grid { grid-template-columns: 1fr; }
-    .form-grid { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr; gap: 15px; }
     .preview-box { grid-template-columns: 1fr; }
     .btn-row { flex-direction: column; }
-    .brand-title { font-size: 18px; }
-    .stat-value { font-size: 24px; }
+    .btn { padding: 14px; }
     
-    .banner-active { flex-direction: column; gap: 16px; text-align: center; }
-    .banner-active div { width: 100%; }
+    .glass-panel { padding: 16px; border-radius: 16px; }
+    .panel-header { font-size: 16px; margin-bottom: 16px; }
     
-    .table-container { overflow-x: auto; }
-    table { min-width: 600px; } /* Permite scroll horizontal en tablas */
+    .stat-card { padding: 15px; }
+    
+    .banner-active { flex-direction: column; gap: 12px; text-align: center; padding: 15px; }
+    .banner-active h3 { font-size: 14px; }
+    .banner-active p { font-size: 12px; }
+    .banner-active div { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+    .banner-active .btn { width: 100%; font-size: 12px; }
+    
+    .table-container { margin: 0 -16px; padding: 0 16px; } /* Pull table to edges on mobile */
+    table { font-size: 12px; }
+    td, th { padding: 10px; }
   }
 </style>
 </head>
