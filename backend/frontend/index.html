@@ -336,6 +336,34 @@
   .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
   
   .hidden { display: none !important; }
+
+  /* ── RESPONSIVE DESIGN ── */
+  @media (max-width: 1200px) {
+    main { max-width: 100%; margin: 20px auto; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  @media (max-width: 992px) {
+    header { padding: 20px; flex-direction: column; gap: 20px; text-align: center; }
+    .content-grid { grid-template-columns: 1fr; }
+    .analytics-grid { grid-template-columns: 1fr; }
+    .visualizer { height: 350px; }
+  }
+
+  @media (max-width: 640px) {
+    .stats-grid { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+    .preview-box { grid-template-columns: 1fr; }
+    .btn-row { flex-direction: column; }
+    .brand-title { font-size: 18px; }
+    .stat-value { font-size: 24px; }
+    
+    .banner-active { flex-direction: column; gap: 16px; text-align: center; }
+    .banner-active div { width: 100%; }
+    
+    .table-container { overflow-x: auto; }
+    table { min-width: 600px; } /* Permite scroll horizontal en tablas */
+  }
 </style>
 </head>
 <body>
