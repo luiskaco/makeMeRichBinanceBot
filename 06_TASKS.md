@@ -31,12 +31,19 @@
 ## Fase 5: Persistencia y Riesgo 🛡️
 - [x] Lógica de Kill Switch (Emergency Stop).
 - [x] Definir modelos en SQLAlchemy SQLite (`db/models.py`).
-- [x] Asegurar persistencia de estado y órdenes para sobrevivir reinicios.
+- [x] Asegurar persistencia de estado y órdenes para sobrevivir reinicios (**Implementado Auto-Resume**).
+- [x] Implementar validaciones de seguridad para SL/TP antes del arranque.
 - [ ] Pruebas exhaustivas conectando al `REAL` mode de Binance con capital ultra-bajo.
+
+## Fase 6: Despliegue y UX Final 🚀
+- [x] Script de despliegue automatizado para GCP (`deploy_gcp.sh`).
+- [x] Documentación completa para gestión de servidor y Windows.
+- [x] Optimización de Responsive Design para monitoreo desde móviles.
 
 ---
 
 ## Bitácora de Estado Actual
-* **Motor**: Operativo en modo `SIMULATION`. Capaz de calcular el grid matemáticamente y procesar niveles en memoria.
-* **API/Persistencia**: FastAPI activo, enrutado correctamente y conectándose a SQLite (`models.py` validado).
-* **Siguiente Paso Crítico**: Pruebas completas del Frontend consumiendo los endpoints y verificación de operaciones reales contra la API de Binance usando micro-capital.
+* **Motor**: Operativo en modo `SIMULATION` y `REAL`. Incluye lógica de auto-reanudación tras fallos del sistema.
+* **API/Persistencia**: FastAPI activo, sincronizado con SQLite. Validaciones de entrada de seguridad activas.
+* **UI**: Dashboard Glassmorphism 100% responsive.
+* **Siguiente Paso Crítico**: Ejecución de primer ciclo real en Binance con capital mínimo para validar ejecución de órdenes reales.

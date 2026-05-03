@@ -48,11 +48,14 @@ Los siguientes son los endpoints reales disponibles en `backend/api/main.py`:
 | POST | `/api/grid/emergency-stop` | Panic Button: Ejecuta un alto total e inmediato de todas las acciones del motor de trading. |
 | GET | `/api/orders` | Retorna el listado de las últimas órdenes (abiertas y cerradas). |
 
-## 4. Flujo de Arranque del Sistema
+## 4. Flujo de Arranque y Resiliencia
 1. `main.py` levanta el servidor FastAPI.
-2. Contexto asíncrono (`lifespan`): Se inicializa la base de datos (se crean tablas si no existen) y se asegura que haya una instancia global de `BotState`.
-3. Se monta el router de la API y el directorio estático del frontend (`frontend/index.html`).
-4. El Frontend hace polling de `/api/status` para renderizar el panel visual en el navegador.
+2. Contexto asíncrono (`lifespan`): 
+   - Se inicializa la base de datos (se crean tablas si no existen).
+   - Se asegura la instancia global de `BotState`.
+   - **Auto-Resume:** Se invoca `engine.resume()` para cargar la configuración activa desde la DB y reiniciar el hilo del motor si el bot estaba en modo `RUNNING`.
+3. Se monta el router de la API y el directorio estático del frontend.
+4. El Frontend hace polling de `/api/status` para renderizar el panel visual.
 
 ## 5. Observabilidad
 Logging nativo de Python configurado desde `main.py`:

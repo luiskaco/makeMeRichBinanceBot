@@ -1,5 +1,16 @@
 # 08_CHANGELOG - Registro de Cambios
 
+## [2026-05-03] - Despliegue en GCP, Resiliencia y Responsive
+### Añadido
+- **Resiliencia (Auto-Resume):** Implementación de lógica de recuperación automática en `GridEngine`. El bot ahora reanuda su estado y estrategia tras un reinicio del servidor.
+- **Validación de Seguridad:** Bloqueo de inicio de estrategia si los niveles de Stop Loss o Take Profit son inválidos respecto al precio actual.
+- **Guía de Servidor:** Creación de `INSTRUCCIONES_SERVIDOR.md` con manual detallado para gestión en Linux (GCP) y Windows.
+- **Dashboard Responsive:** Adaptación completa de la UI para dispositivos móviles y tablets mediante Media Queries en el CSS de `index.html`.
+
+### Corregido
+- **UnboundLocalError:** Corrección de bug en el endpoint de inicio que causaba caída del servidor al validar el estado.
+- **Persistencia de Estado:** Asegurada la sincronización entre el objeto `engine` en memoria y la tabla `bot_state` en disco tras reloads.
+
 ## [2026-05-02] - Mejoras de Rentabilidad y Gestión de Riesgo
 ### Añadido
 - **Grid Geométrico:** Implementación de cálculo de niveles mediante progresión geométrica (distancia porcentual constante) en `strategy.py`.
