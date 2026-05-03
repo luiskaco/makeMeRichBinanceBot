@@ -81,11 +81,31 @@ rm ~/botGridBinance01/backend/grid_bot.db
 
 ---
 
-## 🕒 6. Mantener el Bot corriendo 24/7
-Para que el bot no se apague al cerrar la ventana de SSH:
+## 🕒 6. Mantener el Bot corriendo 24/7 (Screen)
+Para que el bot no se apague al cerrar la ventana de SSH, usamos `screen`.
 
-1. Instala screen: `sudo apt install screen`
-2. Crea una sesión: `screen -S bot`
-3. Arranca el bot normalmente.
-4. Presiona `Ctrl + A` y luego `D` para salir (el bot seguirá corriendo).
-5. Para volver a entrar: `screen -r bot`
+### Comandos básicos:
+1. **Crear sesión:** `screen -S bot`
+2. **Salir de la sesión (sin apagar el bot):** Presiona `Ctrl + A` y luego `D`.
+3. **Volver a entrar:** `screen -r bot`
+4. **Listar sesiones activas:** `screen -ls`
+
+### Cómo detener el bot y hacer cambios:
+1. Entra a la sesión: `screen -r bot`
+2. Detén el bot: Presiona `Ctrl + C`.
+3. Haz tus cambios (ej: `git pull`).
+4. Vuelve a arrancar: `uvicorn api.main:app...`
+5. Sal de la sesión: `Ctrl + A` y luego `D`.
+
+### Cómo cerrar la sesión definitivamente:
+Si ya no quieres usar esa ventana de screen, entra en ella (`screen -r bot`) y escribe:
+```bash
+exit
+```
+
+---
+
+## 💡 7. Tips de Oro
+* **Ver logs en vivo:** Si el bot está en screen, entra con `screen -r bot` para ver qué está haciendo en tiempo real.
+* **IP Pública:** Recuerda que si reinicias tu instancia en Google Cloud, la IP podría cambiar (a menos que sea estática).
+* **Seguridad:** Nunca compartas tu archivo `.env` ni lo subas a GitHub, ya que contiene tus llaves de Binance.
