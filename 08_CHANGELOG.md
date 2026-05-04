@@ -1,5 +1,14 @@
 # 08_CHANGELOG - Registro de Cambios
 
+## [2026-05-04] - Optimización de Rendimiento y Habilidades de Agente
+### Añadido
+- **Optimización de API (Batching):** Reducción masiva de llamadas a la API de Binance en modo REAL. Se pasó de una verificación individual por cada orden abierta a una única consulta por lotes (`get_open_orders`) por cada tick. Esto reduce el tráfico de red hasta en un 99% para grids de 100 niveles.
+- **Habilidades de Agente:** Integración del sistema de "Skills" en el proyecto. Adición de la habilidad `python-performance-optimization` para auditoría y mejora continua del código.
+- **Suite de Pruebas de Rendimiento:** Creación de scripts de perfilado (`cProfile`) y verificación de API en el directorio de desarrollo para validar optimizaciones futuras.
+
+### Cambios
+- **Refactorización de GridEngine:** Limpieza del método `_tick` para manejar eficientemente los estados `FILLED` basados en la ausencia de órdenes en el exchange. Separación de lógica de simulación en `_check_if_filled_sim`.
+
 ## [2026-05-03] - Despliegue en GCP, Resiliencia y Responsive
 ### Añadido
 - **Resiliencia (Auto-Resume):** Implementación de lógica de recuperación automática en `GridEngine`. El bot ahora reanuda su estado y estrategia tras un reinicio del servidor.

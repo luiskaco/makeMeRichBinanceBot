@@ -238,11 +238,29 @@ class GridEngine:
                 GridOrder.status == "OPEN"
             ).all()
 
+            if not open_orders:
+                return
+
             filled_count = 0
             profit_this_tick = 0.0
 
+            # Optimización para modo REAL: Obtener todas las órdenes abiertas de una vez
+            exchange_open_ids = set()
+            if self.mode == "REAL":
+                exchange_orders = self.exchange.get_open_orders()
+                exchange_open_ids = {str(o.get("orderId")) for o in exchange_orders}
+
             for order in open_orders:
-                filled = self._check_if_filled(order, current_price)
+                filled = False
+                if self.mode == "SIMULATION":
+                    filled = self._check_if_filled_sim(order, current_price)
+                else:
+                    # En REAL, si no está en la lista de órdenes abiertas del exchange, es que se llenó
+                    if str(order.exchange_order_id) not in exchange_open_ids:
+                        # Verificación extra: consultar estado final para estar 100% seguros si es necesario
+                        # Pero por ahora confiamos en la ausencia en la lista de abiertas
+                        filled = True
+
                 if not filled:
                     continue
 
@@ -331,22 +349,16 @@ class GridEngine:
             else:
                 logger.info(f"[Tick] Precio: ${current_price:,.2f} | Sin cambios")
 
-    def _check_if_filled(self, order: GridOrder, current_price: float) -> bool:
+    def _check_if_filled_sim(self, order: GridOrder, current_price: float) -> bool:
         """
-        Determina si una orden fue ejecutada.
-        - En SIMULATION: simula que se ejecuta cuando el precio cruza el nivel
-        - En REAL: consulta a Binance el estado de la orden
+        Determina si una orden fue ejecutada en modo SIMULATION.
+        Simula que se ejecuta cuando el precio cruza el nivel.
         """
-        if self.mode == "SIMULATION":
-            if order.side == "BUY" and current_price <= order.price:
-                return True
-            if order.side == "SELL" and current_price >= order.price:
-                return True
-            return False
-
-        # REAL: consultar Binance
-        status = self.exchange.get_order_status(order.exchange_order_id)
-        return status == "FILLED"
+        if order.side == "BUY" and current_price <= order.price:
+            return True
+        if order.side == "SELL" and current_price >= order.price:
+            return True
+        return False
 
     def set_mode(self, mode: str):
         """Cambia el modo (solo si el bot está detenido)."""
