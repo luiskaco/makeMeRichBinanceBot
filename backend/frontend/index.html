@@ -18,6 +18,8 @@
     --accent-red: #f43f5e;
     --accent-purple: #8b5cf6;
     --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -64,11 +66,14 @@
     border-radius: 20px;
     padding: 24px;
     box-shadow: var(--card-shadow);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: border-color 200ms var(--ease-out), transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
   }
   .glass-panel:hover {
     border-color: rgba(255, 255, 255, 0.15);
     transform: translateY(-2px);
+  }
+  .glass-panel:active {
+    transform: translateY(0) scale(0.99);
   }
 
   /* ── Header ── */
@@ -106,8 +111,9 @@
   .mode-btn {
     padding: 8px 24px; border-radius: 20px; font-family: 'Inter', sans-serif;
     font-size: 13px; font-weight: 500; cursor: pointer; border: none; background: transparent;
-    color: var(--text-secondary); transition: 0.3s;
+    color: var(--text-secondary); transition: background 200ms var(--ease-out), color 200ms var(--ease-out), transform 150ms var(--ease-out);
   }
+  .mode-btn:active { transform: scale(0.96); }
   .mode-btn.active.sim { background: var(--text-primary); color: #0f172a; }
   .mode-btn.active.real { background: var(--accent-red); color: #fff; }
 
@@ -157,12 +163,17 @@
     color: var(--text-primary);
     font-family: 'JetBrains Mono', monospace;
     font-size: 15px;
-    transition: all 0.3s;
+    transition: border-color 200ms var(--ease-out), background 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
     outline: none;
+  }
+  select.input-field option {
+    background-color: var(--bg-dark);
+    color: var(--text-primary);
   }
   .input-field:focus {
     border-color: rgba(255,255,255,0.4);
     background: rgba(255,255,255,0.05);
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.05);
   }
   .input-field:disabled { opacity: 0.4; cursor: not-allowed; }
 
@@ -183,12 +194,14 @@
   .btn {
     flex: 1; padding: 16px; border-radius: 12px; border: none;
     font-family: 'Inter', sans-serif; font-size: 15px; font-weight: 500;
-    cursor: pointer; transition: all 0.3s;
+    cursor: pointer; transition: transform 150ms var(--ease-out), background 200ms var(--ease-out), box-shadow 200ms var(--ease-out), opacity 200ms var(--ease-out);
   }
+  .btn:active { transform: scale(0.97); }
   .btn-secondary { background: rgba(255,255,255,0.1); color: var(--text-primary); border: 1px solid var(--glass-border); }
   .btn-secondary:hover { background: rgba(255,255,255,0.15); }
   .btn-primary { background: var(--text-primary); color: #0f172a; }
   .btn-primary:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(255,255,255,0.1); }
+  .btn-primary:active:not(:disabled) { transform: translateY(0) scale(0.97); }
   .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
   /* Grid Visualizer */
@@ -266,7 +279,11 @@
     border: 1px solid var(--glass-border); border-radius: 12px;
     padding: 16px 24px; font-size: 14px; font-weight: 400;
     box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-    animation: slideIn 0.3s forwards;
+    transition: transform 400ms var(--ease-out), opacity 400ms var(--ease-out);
+  }
+  .toast-msg[data-starting-style] {
+    transform: translateX(100%);
+    opacity: 0;
   }
   @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 
@@ -300,11 +317,14 @@
     visibility: hidden; width: 220px; background: #1e293b; color: #fff;
     text-align: left; border-radius: 12px; padding: 16px;
     position: absolute; z-index: 1000; bottom: 125%; left: 50%;
-    transform: translateX(-50%); opacity: 0; transition: opacity 0.3s;
+    transform: translateX(-50%) translateY(4px) scale(0.98); opacity: 0; 
+    transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+    pointer-events: none;
     border: 1px solid var(--glass-border); box-shadow: 0 10px 25px rgba(0,0,0,0.5);
     font-size: 12px; line-height: 1.5;
   }
-  .info-tooltip:hover .info-content { visibility: visible; opacity: 1; }
+  .info-tooltip:hover .info-content { visibility: visible; opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  .info-tooltip[data-instant] .info-content { transition-duration: 0ms; }
   .info-step { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 
   /* Analytics Grid */
@@ -421,6 +441,8 @@
       <button class="mode-btn active sim" id="btn-sim" onclick="switchMode('SIMULATION')">Simulación</button>
       <button class="mode-btn" id="btn-real" onclick="switchMode('REAL')">Real</button>
     </div>
+    
+    <button onclick="performLogout()" style="background:transparent; border:1px solid var(--glass-border); color:var(--text-secondary); padding:8px 16px; border-radius:20px; font-size:13px; cursor:pointer; font-family:'Inter', sans-serif; transition:all 200ms var(--ease-out);" onmouseover="this.style.color='var(--accent-red)'; this.style.borderColor='rgba(244, 63, 94, 0.3)';" onmouseout="this.style.color='var(--text-secondary)'; this.style.borderColor='var(--glass-border)';">Salir</button>
   </div>
 </header>
 
@@ -505,6 +527,7 @@
           <select class="input-field" id="cfg-type">
             <option value="arithmetic">Aritmético</option>
             <option value="geometric">Geométrico</option>
+            <option value="fibonacci">Fibonacci</option>
           </select>
         </div>
         <div class="input-wrapper">
@@ -685,6 +708,17 @@ function showLogin(show) {
   const overlay = document.getElementById('login-overlay');
   if (show) overlay.classList.remove('hidden');
   else overlay.classList.add('hidden');
+}
+
+async function performLogout() {
+  try {
+    await apiFetch('/api/logout', { method: 'POST' });
+  } catch(e) {
+    console.error("Error during logout", e);
+  }
+  localStorage.removeItem('bot_token');
+  showLogin(true);
+  toast('Sesión cerrada correctamente', 'info');
 }
 
 
@@ -974,15 +1008,47 @@ async function loadOrders() {
 }
 
 function toast(msg, type = 'info') {
+  const container = document.getElementById('toast');
   const el = document.createElement('div');
   el.className = `toast-msg ${type}`;
   el.textContent = msg;
-  document.getElementById('toast').appendChild(el);
+  el.setAttribute('data-starting-style', '');
+  container.appendChild(el);
+  
+  // Trigger entry animation
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      el.removeAttribute('data-starting-style');
+    });
+  });
+
   setTimeout(() => {
-    el.style.animation = 'slideIn 0.3s reverse forwards';
-    setTimeout(() => el.remove(), 300);
+    el.setAttribute('data-starting-style', '');
+    el.addEventListener('transitionend', () => el.remove(), { once: true });
   }, 3500);
 }
+
+// Tooltip logic: skip delay on subsequent hovers
+let activeTooltips = 0;
+document.addEventListener('mouseenter', (e) => {
+  const tooltip = e.target.closest('.info-tooltip');
+  if (!tooltip) return;
+  
+  if (activeTooltips > 0) {
+    tooltip.setAttribute('data-instant', '');
+  }
+  activeTooltips++;
+}, true);
+
+document.addEventListener('mouseleave', (e) => {
+  const tooltip = e.target.closest('.info-tooltip');
+  if (!tooltip) return;
+  
+  activeTooltips = Math.max(0, activeTooltips - 1);
+  setTimeout(() => {
+    tooltip.removeAttribute('data-instant');
+  }, 200);
+}, true);
 
 function autoFillPrice(type) {
   const currentPriceTxt = document.getElementById('stat-price').textContent.replace('$', '').replace(',', '');

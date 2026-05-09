@@ -20,7 +20,7 @@ load_dotenv()
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 from db.database import init_db, get_db, SessionLocal
-from db.models import BotState, GridConfig, GridOrder, BotLog, EquitySnapshot
+from db.models import BotState, GridConfig, GridOrder, EquitySnapshot
 from bot.grid_engine import GridEngine
 from bot.strategy import GridCalculator
 from bot.exchange_client import BinanceClient
@@ -84,7 +84,7 @@ class GridStartRequest(BaseModel):
     levels: int = 10
     capital: float
     pair: str = "BTCUSDT"
-    grid_type: str = "arithmetic"  # arithmetic | geometric
+    grid_type: str = "arithmetic"  # arithmetic | geometric | fibonacci
     stop_loss: float = None
     take_profit: float = None
 
@@ -108,13 +108,8 @@ def get_status(db: Session = Depends(get_db), current_user: str = Depends(auth.g
         GridOrder.filled_at >= datetime.now(timezone.utc).replace(hour=0, minute=0, second=0)
     ).count()
 
-    # Precio actual
-    price = None
-    try:
-        client = BinanceClient(mode="SIMULATION")
-        price = client.get_current_price()
-    except Exception:
-        pass
+    # Precio actual (reutilizamos el exchange del engine)
+    price = engine.exchange.get_current_price()
 
     return {
         "bot_running": engine.running,
@@ -149,9 +144,8 @@ def start_grid(req: GridStartRequest, db: Session = Depends(get_db), current_use
     state = db.query(BotState).first()
     
     try:
-        # Validación de seguridad para SL y TP
-        client = BinanceClient(mode=state.mode if state else "SIMULATION")
-        current_p = client.get_current_price()
+        # Validación de seguridad para SL y TP usando el exchange global
+        current_p = engine.exchange.get_current_price()
         
         if req.stop_loss and current_p <= req.stop_loss:
             raise HTTPException(400, detail=f"El Stop Loss (${req.stop_loss}) no puede estar por encima del precio actual (${current_p}). El bot se cerraría de inmediato.")
@@ -238,8 +232,7 @@ def preview_grid(lower: float, upper: float, levels: int = 10, capital: float = 
     """Vista previa del grid antes de iniciarlo (sin autenticación)."""
     try:
         calc = GridCalculator(lower, upper, levels, capital, pair, grid_type)
-        client = BinanceClient(mode="SIMULATION")
-        price = client.get_current_price() or (lower + upper) / 2
+        price = engine.exchange.get_current_price() or (lower + upper) / 2
         return calc.build_grid_summary(price)
     except Exception as e:
         raise HTTPException(400, detail=str(e))

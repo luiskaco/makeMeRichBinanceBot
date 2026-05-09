@@ -40,10 +40,17 @@
 - [x] Documentación completa para gestión de servidor y Windows.
 - [x] Optimización de Responsive Design para monitoreo desde móviles.
 
+## Fase 7: Seguridad Avanzada y Hardening 🔐
+- [ ] Implementar **Autenticación de Dos Factores (2FA)** mediante TOTP (Google Authenticator).
+- [ ] Implementar sistema de **Refresh Tokens** para sesiones persistentes seguras.
+- [ ] Añadir lógica de **Bloqueo de Cuenta** tras N intentos fallidos de login (Anti-Brute Force).
+- [ ] Migrar almacenamiento de JWT en el Frontend a **HttpOnly Cookies** para mitigar XSS.
+- [ ] Implementar **Password Complexity Validator** (requisitos de símbolos, números y mayúsculas).
+
 ---
 
 ## Bitácora de Estado Actual
-* **Motor**: Operativo en modo `SIMULATION` y `REAL`. Incluye lógica de auto-reanudación tras fallos del sistema.
-* **API/Persistencia**: FastAPI activo, sincronizado con SQLite. Validaciones de entrada de seguridad activas.
-* **UI**: Dashboard Glassmorphism 100% responsive.
-* **Siguiente Paso Crítico**: Ejecución de primer ciclo real en Binance con capital mínimo para validar ejecución de órdenes reales.
+* **Motor**: Operativo en modo `SIMULATION` y `REAL`. Optimizado con Batching y Trailing logic diseñada.
+* **API/Persistencia**: Diseño profesional de SDD actualizado, auditoría activa.
+* **UI**: Dashboard Pro activo.
+* **Siguiente Paso Crítico**: Implementar la persistencia histórica del Profit para no perder el tracking al reiniciar.

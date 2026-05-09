@@ -37,14 +37,33 @@ class GridCalculator:
             # Ratio para grid geométrico: P_n = P_0 * (1 + r)^n
             # (upper/lower) = (1+r)^levels => 1+r = (upper/lower)^(1/levels)
             self.ratio = (upper / lower) ** (1 / levels)
-            self.step = (self.ratio - 1) * 100 # Porcentaje
+            self.step_pct = (self.ratio - 1) * 100 # Porcentaje
+            self.step_val = None
+        elif self.grid_type == "fibonacci":
+            FIB_RATIOS = [0.0, 0.236, 0.382, 0.5, 0.618, 0.786, 1.0]
+            self._fib_ratios = []
+            for i in range(self.levels + 1):
+                pos = i * (len(FIB_RATIOS) - 1) / self.levels
+                idx1 = int(math.floor(pos))
+                idx2 = int(math.ceil(pos))
+                if idx1 == idx2:
+                    self._fib_ratios.append(FIB_RATIOS[idx1])
+                else:
+                    weight = pos - idx1
+                    val = FIB_RATIOS[idx1] * (1 - weight) + FIB_RATIOS[idx2] * weight
+                    self._fib_ratios.append(val)
+            self.step_val = (upper - lower) / levels # Valor promedio para compatibilidad
+            self.step_pct = (self.step_val / lower) * 100
+            self.ratio = None
         else:
             # Espaciado entre niveles (aritmético)
-            self.step = (upper - lower) / levels
+            self.step_val = (upper - lower) / levels
+            self.step_pct = (self.step_val / lower) * 100
+            self.ratio = None
 
         logger.info(
             f"Grid {self.grid_type} configurado: ${lower:,.0f} → ${upper:,.0f} | "
-            f"{levels} niveles | Paso: {'{:.2f}%'.format(self.step) if self.grid_type == 'geometric' else '${:,.2f}'.format(self.step)} | Capital: ${capital:.2f} USDT"
+            f"{levels} niveles | Paso: {'{:.2f}%'.format(self.step_pct) if self.grid_type == 'geometric' else '${:,.2f}'.format(self.step_val)} | Capital: ${capital:.2f} USDT"
         )
 
     @property
@@ -56,7 +75,40 @@ class GridCalculator:
         """Retorna la lista de precios para cada nivel del grid, de menor a mayor."""
         if self.grid_type == "geometric":
             return [round(self.lower * (self.ratio ** i), 2) for i in range(self.levels + 1)]
-        return [round(self.lower + i * self.step, 2) for i in range(self.levels + 1)]
+        elif self.grid_type == "fibonacci":
+            return [round(self.lower + r * (self.upper - self.lower), 2) for r in self._fib_ratios]
+        return [round(self.lower + i * self.step_val, 2) for i in range(self.levels + 1)]
+
+    def _get_level_index(self, price: float) -> int:
+        levels = self.get_price_levels()
+        for i, p in enumerate(levels):
+            if math.isclose(p, price, rel_tol=1e-5):
+                return i
+        return min(range(len(levels)), key=lambda i: abs(levels[i] - price))
+
+    def get_next_higher_price(self, price: float) -> float:
+        """Calcula el siguiente nivel de precio por encima."""
+        if self.grid_type == "geometric":
+            return round(price * self.ratio, 2)
+        elif self.grid_type == "fibonacci":
+            idx = self._get_level_index(price)
+            levels = self.get_price_levels()
+            if idx + 1 < len(levels):
+                return levels[idx + 1]
+            return round(price * 1.05, 2) # fallback
+        return round(price + self.step_val, 2)
+
+    def get_next_lower_price(self, price: float) -> float:
+        """Calcula el siguiente nivel de precio por debajo."""
+        if self.grid_type == "geometric":
+            return round(price / self.ratio, 2)
+        elif self.grid_type == "fibonacci":
+            idx = self._get_level_index(price)
+            levels = self.get_price_levels()
+            if idx > 0:
+                return levels[idx - 1]
+            return round(price * 0.95, 2) # fallback
+        return round(price - self.step_val, 2)
 
     def get_quantity_at_price(self, price: float) -> float:
         """Cuánto BTC se compra en un nivel dado su precio."""
@@ -64,9 +116,7 @@ class GridCalculator:
 
     def get_spread_pct(self) -> float:
         """Porcentaje de ganancia bruta por ciclo completo (compra + venta)."""
-        if self.grid_type == "geometric":
-            return round(self.step, 4)
-        return round((self.step / self.lower) * 100, 4)
+        return round(self.step_pct, 4)
 
     def estimate_daily_profit(self, cycles_per_day: float = 5.0) -> dict:
         """
@@ -76,8 +126,12 @@ class GridCalculator:
         if self.grid_type == "geometric":
             # En geométrica, cada ciclo gana (Ratio - 1) * Capital_en_ese_nivel
             profit_per_cycle = (self.ratio - 1) * self.usdt_per_level
+        elif self.grid_type == "fibonacci":
+            # Usar un paso promedio conservador para estimaciones
+            avg_step = self.step_val
+            profit_per_cycle = avg_step * self.get_quantity_at_price(self.lower + (self.upper - self.lower)/2)
         else:
-            profit_per_cycle = self.step * self.get_quantity_at_price(self.lower)
+            profit_per_cycle = self.step_val * self.get_quantity_at_price(self.lower)
             
         daily_profit = profit_per_cycle * cycles_per_day
         daily_pct = (daily_profit / self.capital) * 100
@@ -102,7 +156,7 @@ class GridCalculator:
             "upper": self.upper,
             "levels": self.levels,
             "grid_type": self.grid_type,
-            "step": round(self.step, 2),
+            "step": round(self.step_pct if self.grid_type == "geometric" else self.step_val, 2),
             "capital": self.capital,
             "usdt_per_level": round(self.usdt_per_level, 4),
             "spread_pct": self.get_spread_pct(),

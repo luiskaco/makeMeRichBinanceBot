@@ -11,7 +11,7 @@ import threading
 from datetime import datetime, timezone
 
 from db.database import SessionLocal
-from db.models import GridOrder, GridConfig, BotState, BotLog, EquitySnapshot
+from db.models import GridOrder, GridConfig, BotState, EquitySnapshot
 from bot.exchange_client import BinanceClient
 from bot.strategy import GridCalculator
 
@@ -34,7 +34,7 @@ class GridEngine:
 
         self.exchange = BinanceClient(mode=self.mode)
         self.calculator: GridCalculator | None = None
-        self._sim_orders: dict = {}  # order_id → precio actual (para simulación)
+        self._tick_count = 0
 
     # ------------------------------------------------------------------
     # Control de ciclo de vida
@@ -160,10 +160,13 @@ class GridEngine:
         levels = self.calculator.get_price_levels()
         logger.info(f"📊 Precio actual: ${current_price:,.2f} | Colocando {len(levels)} órdenes...")
 
+        # Umbral para saltar el nivel más cercano (15% del paso)
+        threshold = (self.calculator.step_val if self.calculator.step_val else (current_price * self.calculator.step_pct / 100)) * 0.15
+
         with SessionLocal() as db:
             for i, price in enumerate(levels):
                 side = "BUY" if price < current_price else "SELL"
-                if abs(price - current_price) < (self.calculator.step * 0.3):
+                if abs(price - current_price) < threshold:
                     continue  # Saltamos el nivel más cercano al precio actual
 
                 qty = self.calculator.get_quantity_at_price(price)
@@ -272,10 +275,7 @@ class GridEngine:
                 # Colocar orden contraparte
                 if order.side == "BUY":
                     # Se ejecutó una compra → colocar venta en el nivel superior
-                    if self.calculator.grid_type == "geometric":
-                        sell_price = round(order.price * self.calculator.ratio, 2)
-                    else:
-                        sell_price = round(order.price + self.calculator.step, 2)
+                    sell_price = self.calculator.get_next_higher_price(order.price)
                     
                     if sell_price <= self.calculator.upper:
                         resp = self.exchange.place_limit_sell(sell_price, order.quantity)
@@ -296,10 +296,7 @@ class GridEngine:
 
                 else:  # SELL
                     # Se ejecutó una venta → colocar compra en el nivel inferior
-                    if self.calculator.grid_type == "geometric":
-                        buy_price = round(order.price / self.calculator.ratio, 2)
-                    else:
-                        buy_price = round(order.price - self.calculator.step, 2)
+                    buy_price = self.calculator.get_next_lower_price(order.price)
                         
                     if buy_price >= self.calculator.lower:
                         qty = self.calculator.get_quantity_at_price(buy_price)
@@ -331,6 +328,8 @@ class GridEngine:
                 if profit_this_tick > 0:
                     state.total_profit_usdt = round((state.total_profit_usdt or 0) + profit_this_tick, 6)
                     state.daily_profit_usdt = round((state.daily_profit_usdt or 0) + profit_this_tick, 6)
+                
+                if filled_count > 0:
                     state.total_cycles = (state.total_cycles or 0) + filled_count
                 state.open_orders_count = db.query(GridOrder).filter(
                     GridOrder.grid_config_id == self._config_id,
@@ -347,7 +346,10 @@ class GridEngine:
                 # Guardar snapshot inmediatamente si hubo trades
                 self._save_equity_snapshot(db, state, current_price)
             else:
-                logger.info(f"[Tick] Precio: ${current_price:,.2f} | Sin cambios")
+                self._tick_count += 1
+                if self._tick_count >= 10: # Log cada ~2.5 minutos si no hay cambios
+                    logger.info(f"[Tick] Precio: ${current_price:,.2f} | Sin cambios")
+                    self._tick_count = 0
 
     def _check_if_filled_sim(self, order: GridOrder, current_price: float) -> bool:
         """
