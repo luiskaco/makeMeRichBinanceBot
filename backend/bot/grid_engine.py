@@ -267,6 +267,29 @@ class GridEngine:
                             logger.warning(f"⚠️ Orden {order.exchange_order_id} cancelada/rechazada en Binance. Cancelando localmente.")
                             order.status = "CANCELLED"
                             order.cancelled_at = now
+                            
+                            # Reponer la orden para no dejar huecos en el grid
+                            if self.running:
+                                logger.info(f"🔄 Reponiendo orden cancelada para nivel {order.level_index}...")
+                                if order.side == "BUY":
+                                    resp = self.exchange.place_limit_buy(order.price, order.quantity)
+                                else:
+                                    resp = self.exchange.place_limit_sell(order.price, order.quantity)
+                                
+                                if resp:
+                                    new_order = GridOrder(
+                                        grid_config_id=self._config_id,
+                                        exchange_order_id=resp.get("orderId"),
+                                        level_index=order.level_index,
+                                        side=order.side,
+                                        price=order.price,
+                                        quantity=order.quantity,
+                                        usdt_value=order.usdt_value,
+                                        status="OPEN",
+                                        is_simulated=(self.mode == "SIMULATION"),
+                                    )
+                                    db.add(new_order)
+                                    logger.info(f"✅ Orden repuesta con ID: {resp.get('orderId')}")
                             continue
                         elif status is None:
                             # Posible error de red, lo intentamos en el siguiente tick

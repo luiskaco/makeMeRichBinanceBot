@@ -807,7 +807,8 @@ function updateStatusUI(d) {
 let statusWs = null;
 function initStatusWebSocket() {
   const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const wsUrl = `${wsProtocol}//${window.location.host}/api/ws/status`;
+  const token = localStorage.getItem('bot_token');
+  const wsUrl = `${wsProtocol}//${window.location.host}/api/ws/status?token=${encodeURIComponent(token || '')}`;
   
   if (statusWs) statusWs.close();
   statusWs = new WebSocket(wsUrl);

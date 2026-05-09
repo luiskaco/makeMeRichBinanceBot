@@ -7,7 +7,7 @@ import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect, Query
 from fastapi.staticfiles import StaticFiles
 import asyncio
 from fastapi.responses import FileResponse
@@ -41,6 +41,61 @@ logger = logging.getLogger("API_Main")
 engine = GridEngine()
 
 
+class ConnectionManager:
+    def __init__(self):
+        self.active_connections: list[WebSocket] = []
+
+    async def connect(self, websocket: WebSocket):
+        self.active_connections.append(websocket)
+
+    def disconnect(self, websocket: WebSocket):
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
+
+    async def broadcast(self, message: dict):
+        for connection in self.active_connections:
+            try:
+                await connection.send_json(message)
+            except Exception:
+                pass
+
+manager = ConnectionManager()
+
+async def broadcast_status_loop():
+    """Bucle que consulta la DB una vez por segundo y envía a todos los clientes."""
+    while True:
+        if manager.active_connections:
+            try:
+                with SessionLocal() as db:
+                    state = db.query(BotState).first()
+                    config = db.query(GridConfig).filter(GridConfig.is_active == True).first()
+                    open_orders = db.query(GridOrder).filter(GridOrder.status == "OPEN").count()
+                    filled_today = db.query(GridOrder).filter(
+                        GridOrder.status == "FILLED",
+                        GridOrder.filled_at >= datetime.now(timezone.utc).replace(hour=0, minute=0, second=0)
+                    ).count()
+                    price = engine.exchange.get_current_price()
+
+                    data = {
+                        "bot_running": engine.running,
+                        "mode": state.mode if state else "SIMULATION",
+                        "status": state.status if state else "IDLE",
+                        "current_price": price or (state.current_price if state else None),
+                        "total_profit_usdt": round(state.total_profit_usdt, 4) if state else 0,
+                        "session_profit_usdt": round(getattr(state, 'session_profit_usdt', 0), 4) if state else 0,
+                        "daily_profit_usdt": round(state.daily_profit_usdt, 4) if state else 0,
+                        "total_cycles": state.total_cycles if state else 0,
+                        "session_cycles": getattr(state, 'session_cycles', 0) if state else 0,
+                        "open_orders_count": open_orders,
+                        "filled_today": filled_today,
+                        "last_tick": state.last_tick_at.isoformat() if state and state.last_tick_at else None,
+                    }
+                await manager.broadcast(data)
+            except Exception as e:
+                logger.error(f"Error en broadcast_status_loop: {e}")
+        await asyncio.sleep(1)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
@@ -54,10 +109,14 @@ async def lifespan(app: FastAPI):
     # Intentar reanudar si el bot estaba corriendo
     engine.resume()
     
+    # Iniciar tarea de broadcast
+    broadcast_task = asyncio.create_task(broadcast_status_loop())
+    
     logger.info("✅ Grid Trading Bot API iniciada.")
     yield
     if engine.running:
         engine.stop()
+    broadcast_task.cancel()
     logger.info("👋 API cerrada.")
 
 
@@ -139,41 +198,28 @@ def get_status(db: Session = Depends(get_db), current_user: str = Depends(auth.g
 
 
 @app.websocket("/api/ws/status")
-async def websocket_status(websocket: WebSocket):
+async def websocket_status(websocket: WebSocket, token: str = Query(...)):
     """Provee actualizaciones en tiempo real del estado del bot al dashboard."""
     await websocket.accept()
+    
+    # Validar token
+    with SessionLocal() as db:
+        try:
+            auth.get_current_user(token=token, db=db)
+        except HTTPException:
+            await websocket.close(code=1008)
+            return
+            
+    await manager.connect(websocket)
     try:
         while True:
-            with SessionLocal() as db:
-                state = db.query(BotState).first()
-                config = db.query(GridConfig).filter(GridConfig.is_active == True).first()
-                open_orders = db.query(GridOrder).filter(GridOrder.status == "OPEN").count()
-                filled_today = db.query(GridOrder).filter(
-                    GridOrder.status == "FILLED",
-                    GridOrder.filled_at >= datetime.now(timezone.utc).replace(hour=0, minute=0, second=0)
-                ).count()
-                price = engine.exchange.get_current_price()
-
-                data = {
-                    "bot_running": engine.running,
-                    "mode": state.mode if state else "SIMULATION",
-                    "status": state.status if state else "IDLE",
-                    "current_price": price or (state.current_price if state else None),
-                    "total_profit_usdt": round(state.total_profit_usdt, 4) if state else 0,
-                    "session_profit_usdt": round(getattr(state, 'session_profit_usdt', 0), 4) if state else 0,
-                    "daily_profit_usdt": round(state.daily_profit_usdt, 4) if state else 0,
-                    "total_cycles": state.total_cycles if state else 0,
-                    "session_cycles": getattr(state, 'session_cycles', 0) if state else 0,
-                    "open_orders_count": open_orders,
-                    "filled_today": filled_today,
-                    "last_tick": state.last_tick_at.isoformat() if state and state.last_tick_at else None,
-                }
-            await websocket.send_json(data)
-            await asyncio.sleep(1)
+            # Mantener la conexión abierta esperando mensajes (que no deberían llegar)
+            await websocket.receive_text()
     except WebSocketDisconnect:
-        pass
+        manager.disconnect(websocket)
     except Exception as e:
         logger.error(f"Error en WebSocket de status: {e}")
+        manager.disconnect(websocket)
 
 
 @app.post("/api/grid/start")
