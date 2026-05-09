@@ -9,6 +9,7 @@ import logging
 from typing import Optional
 from binance.client import Client
 from binance.exceptions import BinanceAPIException
+from binance.streams import ThreadedWebsocketManager
 
 logger = logging.getLogger("ExchangeClient")
 
@@ -39,6 +40,27 @@ class BinanceClient:
             logger.error(f"❌ Error inesperado al inicializar Binance: {e}")
             self.client = None
 
+        # Variables para WebSockets
+        self.twm = None
+        self._current_ws_price = None
+        self.start_ws_price_stream()
+
+    def start_ws_price_stream(self):
+        """Inicia un WebSocket en background para recibir el precio en tiempo real."""
+        try:
+            self.twm = ThreadedWebsocketManager()
+            self.twm.start()
+            
+            def handle_socket_message(msg):
+                # El evento '24hrTicker' tiene el precio actual en 'c'
+                if msg.get('e') == '24hrTicker':
+                    self._current_ws_price = float(msg['c'])
+            
+            self.twm.start_symbol_ticker_socket(callback=handle_socket_message, symbol=self.pair)
+            logger.info(f"✅ WebSocket de precios iniciado para {self.pair}")
+        except Exception as e:
+            logger.error(f"❌ Error iniciando WebSocket: {e}")
+
     def is_connected(self) -> bool:
         return self.client is not None
 
@@ -47,7 +69,11 @@ class BinanceClient:
     # ------------------------------------------------------------------
 
     def get_current_price(self) -> Optional[float]:
-        """Obtiene el precio actual de mercado del par configurado."""
+        """Obtiene el precio actual de mercado. Prioriza WebSockets por latencia cero."""
+        if self._current_ws_price is not None:
+            return self._current_ws_price
+
+        # Fallback a Polling HTTP si el WS falla o aún no conecta
         try:
             ticker = self.client.get_symbol_ticker(symbol=self.pair)
             return float(ticker["price"])

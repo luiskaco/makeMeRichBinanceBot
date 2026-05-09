@@ -7,8 +7,9 @@ import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
+import asyncio
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -117,8 +118,10 @@ def get_status(db: Session = Depends(get_db), current_user: str = Depends(auth.g
         "status": state.status if state else "IDLE",
         "current_price": price or (state.current_price if state else None),
         "total_profit_usdt": round(state.total_profit_usdt, 4) if state else 0,
+        "session_profit_usdt": round(getattr(state, 'session_profit_usdt', 0), 4) if state else 0,
         "daily_profit_usdt": round(state.daily_profit_usdt, 4) if state else 0,
         "total_cycles": state.total_cycles if state else 0,
+        "session_cycles": getattr(state, 'session_cycles', 0) if state else 0,
         "open_orders_count": open_orders,
         "filled_today": filled_today,
         "last_tick": state.last_tick_at.isoformat() if state and state.last_tick_at else None,
@@ -133,6 +136,44 @@ def get_status(db: Session = Depends(get_db), current_user: str = Depends(auth.g
             "take_profit": config.take_profit_price,
         } if config else None,
     }
+
+
+@app.websocket("/api/ws/status")
+async def websocket_status(websocket: WebSocket):
+    """Provee actualizaciones en tiempo real del estado del bot al dashboard."""
+    await websocket.accept()
+    try:
+        while True:
+            with SessionLocal() as db:
+                state = db.query(BotState).first()
+                config = db.query(GridConfig).filter(GridConfig.is_active == True).first()
+                open_orders = db.query(GridOrder).filter(GridOrder.status == "OPEN").count()
+                filled_today = db.query(GridOrder).filter(
+                    GridOrder.status == "FILLED",
+                    GridOrder.filled_at >= datetime.now(timezone.utc).replace(hour=0, minute=0, second=0)
+                ).count()
+                price = engine.exchange.get_current_price()
+
+                data = {
+                    "bot_running": engine.running,
+                    "mode": state.mode if state else "SIMULATION",
+                    "status": state.status if state else "IDLE",
+                    "current_price": price or (state.current_price if state else None),
+                    "total_profit_usdt": round(state.total_profit_usdt, 4) if state else 0,
+                    "session_profit_usdt": round(getattr(state, 'session_profit_usdt', 0), 4) if state else 0,
+                    "daily_profit_usdt": round(state.daily_profit_usdt, 4) if state else 0,
+                    "total_cycles": state.total_cycles if state else 0,
+                    "session_cycles": getattr(state, 'session_cycles', 0) if state else 0,
+                    "open_orders_count": open_orders,
+                    "filled_today": filled_today,
+                    "last_tick": state.last_tick_at.isoformat() if state and state.last_tick_at else None,
+                }
+            await websocket.send_json(data)
+            await asyncio.sleep(1)
+    except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        logger.error(f"Error en WebSocket de status: {e}")
 
 
 @app.post("/api/grid/start")

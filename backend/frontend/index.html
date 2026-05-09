@@ -725,7 +725,10 @@ async function performLogout() {
 async function loadStatus() {
   const d = await apiFetch('/api/status');
   if (!d) return;
+  updateStatusUI(d);
+}
 
+function updateStatusUI(d) {
   botRunning = d.bot_running;
 
   // Header Indicator
@@ -799,6 +802,28 @@ async function loadStatus() {
   ['cfg-lower', 'cfg-upper', 'cfg-levels', 'cfg-capital', 'cfg-type', 'cfg-sl', 'cfg-tp'].forEach(id => {
     document.getElementById(id).disabled = botRunning;
   });
+}
+
+let statusWs = null;
+function initStatusWebSocket() {
+  const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const wsUrl = `${wsProtocol}//${window.location.host}/api/ws/status`;
+  
+  if (statusWs) statusWs.close();
+  statusWs = new WebSocket(wsUrl);
+  
+  statusWs.onmessage = (event) => {
+    try {
+      const d = JSON.parse(event.data);
+      updateStatusUI(d);
+    } catch (e) {
+      console.error("Error parsing WS message", e);
+    }
+  };
+  
+  statusWs.onclose = () => {
+    setTimeout(initStatusWebSocket, 5000); // Reconnect logic
+  };
 }
 
 let chart = null;
@@ -1147,10 +1172,10 @@ if (!localStorage.getItem('bot_token')) {
 } else {
   initChart();
   initAnalyticsCharts();
-  loadStatus();
+  loadStatus(); // Initial load via HTTP
+  initStatusWebSocket(); // Switch to WS for updates
   loadOrders();
   loadAnalytics();
-  setInterval(loadStatus, 4000);
   setInterval(loadOrders, 10000);
   setInterval(loadAnalytics, 30000);
 }

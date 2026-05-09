@@ -90,6 +90,8 @@ class BotState(Base):
     current_price = Column(Float, nullable=True)
     total_profit_usdt = Column(Float, default=0.0)
     total_cycles = Column(Integer, default=0)            # Ciclos completados (buy + sell)
+    session_profit_usdt = Column(Float, default=0.0)     # Profit de la ejecución actual
+    session_cycles = Column(Integer, default=0)          # Ciclos de la ejecución actual
     daily_profit_usdt = Column(Float, default=0.0)
     open_orders_count = Column(Integer, default=0)
     last_tick_at = Column(DateTime(timezone=True), nullable=True)

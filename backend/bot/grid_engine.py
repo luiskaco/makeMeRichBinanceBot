@@ -72,8 +72,8 @@ class GridEngine:
             state.status = "RUNNING"
             state.mode = self.mode
             state.started_at = datetime.now(timezone.utc)
-            state.total_cycles = 0
-            state.total_profit_usdt = 0.0
+            state.session_cycles = 0
+            state.session_profit_usdt = 0.0
             db.commit()
             
             # Guardar foto inicial para las gráficas
@@ -258,11 +258,19 @@ class GridEngine:
                 if self.mode == "SIMULATION":
                     filled = self._check_if_filled_sim(order, current_price)
                 else:
-                    # En REAL, si no está en la lista de órdenes abiertas del exchange, es que se llenó
+                    # En REAL, si no está en la lista de órdenes abiertas del exchange, consultamos su estado explícito
                     if str(order.exchange_order_id) not in exchange_open_ids:
-                        # Verificación extra: consultar estado final para estar 100% seguros si es necesario
-                        # Pero por ahora confiamos en la ausencia en la lista de abiertas
-                        filled = True
+                        status = self.exchange.get_order_status(str(order.exchange_order_id))
+                        if status in ["FILLED", "PARTIALLY_FILLED"]:
+                            filled = True
+                        elif status in ["CANCELED", "REJECTED", "EXPIRED"]:
+                            logger.warning(f"⚠️ Orden {order.exchange_order_id} cancelada/rechazada en Binance. Cancelando localmente.")
+                            order.status = "CANCELLED"
+                            order.cancelled_at = now
+                            continue
+                        elif status is None:
+                            # Posible error de red, lo intentamos en el siguiente tick
+                            continue
 
                 if not filled:
                     continue
@@ -327,10 +335,12 @@ class GridEngine:
                 state.last_tick_at = now
                 if profit_this_tick > 0:
                     state.total_profit_usdt = round((state.total_profit_usdt or 0) + profit_this_tick, 6)
+                    state.session_profit_usdt = round((state.session_profit_usdt or 0) + profit_this_tick, 6)
                     state.daily_profit_usdt = round((state.daily_profit_usdt or 0) + profit_this_tick, 6)
                 
                 if filled_count > 0:
                     state.total_cycles = (state.total_cycles or 0) + filled_count
+                    state.session_cycles = (state.session_cycles or 0) + filled_count
                 state.open_orders_count = db.query(GridOrder).filter(
                     GridOrder.grid_config_id == self._config_id,
                     GridOrder.status == "OPEN"

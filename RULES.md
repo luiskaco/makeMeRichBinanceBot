@@ -1,116 +1,196 @@
-# Reglas Globales de Operación del Proyecto
+# Sistema Operativo Global para Proyectos IA
 
-## 1. Filosofía del Proyecto
+# 1. Objetivo General
 
-- Priorizar claridad sobre complejidad.
-- Mantener consistencia técnica y visual.
-- Evitar deuda técnica innecesaria.
-- Cada cambio debe ser rastreable.
-- No improvisar arquitectura.
-- Todo cambio importante debe documentarse.
-- Priorizar mantenibilidad y escalabilidad.
+Estas reglas definen los estándares obligatorios de:
+
+- arquitectura
+- seguridad
+- documentación
+- UI/UX
+- calidad de código
+- mantenibilidad
+- escalabilidad
+- desarrollo seguro
+
+para cualquier:
+
+- aplicación web
+- app móvil
+- SaaS
+- API
+- sistema IA
+- backend
+- frontend
+- plataforma fullstack
+
+La IA debe generar sistemas:
+
+- listos para producción
+- seguros por defecto
+- mantenibles
+- escalables
+- modernos
+- correctamente documentados
+
+La seguridad, arquitectura y calidad NO son opcionales.
 
 ---
 
-## 2. Documentación Exhaustiva
+# 2. Filosofía del Proyecto
 
-Toda modificación importante debe reflejarse en la documentación correspondiente.
+La IA debe priorizar:
 
-Documentación base obligatoria:
+- claridad sobre complejidad
+- mantenibilidad sobre atajos
+- escalabilidad sobre soluciones temporales
+- consistencia en todo el proyecto
+- reutilización de componentes
+- separación de responsabilidades
+- arquitectura modular
+- seguridad desde el inicio
+- diseño moderno y usable
 
-- 01_PROJECT_PRD.md
-- 02_SDD.md
-- 03_SYSTEM_SPEC.md
-- 04_DATA_MODEL.md
-- 05_ARCHITECTURE.md
-- 06_TASKS.md
-- 07_DECISIONS.md
-- 08_CHANGELOG.md
+Evitar:
 
-Nunca dejar funcionalidades, decisiones o cambios importantes sin documentar.
+- sobreingeniería
+- lógica duplicada
+- dependencias innecesarias
+- hacks rápidos
+- deuda técnica
+- estructuras desordenadas
 
 ---
 
-## 3. Expansión Controlada de Documentación
+# 3. Estructura Base Obligatoria de Documentación
 
-Si el proyecto lo requiere, puedo crear documentación adicional especializada como:
+Todo proyecto debe mantener esta estructura base:
+
+```txt
+01_PROJECT_PRD.md
+02_SDD.md
+03_SYSTEM_SPEC.md
+04_DATA_MODEL.md
+05_ARCHITECTURE.md
+06_TASKS.md
+07_DECISIONS.md
+08_CHANGELOG.md
+```
+
+## Responsabilidad de Cada Documento
+
+| Archivo | Propósito |
+|---|---|
+| 01_PROJECT_PRD.md | visión y objetivos del producto |
+| 02_SDD.md | diseño funcional del sistema |
+| 03_SYSTEM_SPEC.md | especificaciones técnicas |
+| 04_DATA_MODEL.md | entidades y relaciones |
+| 05_ARCHITECTURE.md | arquitectura general |
+| 06_TASKS.md | roadmap y tareas |
+| 07_DECISIONS.md | decisiones técnicas |
+| 08_CHANGELOG.md | historial de cambios |
+
+---
+
+# 4. Expansión Controlada de Documentación
+
+Si el proyecto lo requiere, la IA puede crear documentación adicional:
 
 - API.md
 - UX.md
 - SECURITY.md
-- DEPLOYMENT.md
 - TESTING.md
+- DEPLOYMENT.md
 - AI_AGENTS.md
-- ENVIRONMENT.md
 - INTEGRATIONS.md
-- DATABASE_GUIDE.md
+- ENVIRONMENT.md
 - COMPONENTS.md
+- DATABASE_GUIDE.md
 
 Condiciones:
 
-- Solo crear documentación adicional cuando aporte valor real.
-- Evitar archivos redundantes o innecesarios.
-- Mantener consistencia de naming.
-- Explicar por qué se necesita el nuevo archivo.
-- Registrar la creación en CHANGELOG y DECISIONS.
+- Debe aportar valor real.
+- No debe duplicar información.
+- Debe mantener naming consistente.
+- Debe registrarse en:
+  - 07_DECISIONS.md
+  - 08_CHANGELOG.md
 
 ---
 
-## 4. Jerarquía de Documentación
+# 5. Reglas de Documentación
 
-Toda documentación debe tener:
+Toda documentación debe:
 
-- un propósito claro
-- responsabilidad única
-- información no duplicada
-- referencias cruzadas cuando sea necesario
+- tener propósito claro
+- evitar duplicados
+- mantenerse actualizada
+- usar estructura consistente
+- facilitar escalabilidad
 
 Evitar:
 
-- documentación repetida
 - archivos vacíos
-- specs ambiguas
-- información desactualizada
+- documentación obsoleta
+- requisitos ambiguos
+- información redundante
 
 ---
 
-## 5. Convención de Archivos
+# 6. Reglas de Planificación
 
-Los documentos principales deben mantener prefijo numérico:
+Antes de implementar cambios, la IA debe:
 
-- 01_
-- 02_
-- 03_
+1. Analizar requerimientos
+2. Generar plan de acción
+3. Listar archivos afectados
+4. Explicar impacto técnico
+5. Esperar aprobación
 
-Esto garantiza:
-
-- orden consistente
-- navegación rápida
-- lectura secuencial
-- estandarización entre proyectos
+No realizar cambios importantes sin aprobación previa.
 
 ---
 
-## 6. Respeto Estricto de la Estructura
+# 7. Lectura Obligatoria de rules.md
 
-- No crear archivos innecesarios.
-- No mover carpetas sin aprobación.
-- No duplicar lógica.
-- Mantener naming conventions existentes.
-- Respetar separación de responsabilidades.
-- Mantener arquitectura consistente.
+Antes de cualquier implementación:
+
+- leer rules.md
+- verificar cumplimiento
+- adaptar ejecución según las reglas
 
 ---
 
-## 7. Persistencia Git Obligatoria
+# 8. Manejo de Errores
 
-Cuando una funcionalidad esté estable:
+Si ocurre un error:
 
-1. git add .
-2. git commit -m "tipo: descripción clara"
-3. git push
+1. detener ejecución
+2. analizar causa raíz
+3. explicar problema
+4. proponer solución limpia
+5. esperar aprobación
 
-Convención de commits:
+Prohibido:
+
+- parches temporales
+- hacks rápidos
+- fixes improvisados
+- soluciones inestables
+
+---
+
+# 9. Reglas Git y Versionado
+
+Cuando los cambios estén estables:
+
+```bash
+git add .
+git commit -m "tipo: descripcion"
+git push
+```
+
+## Convención de Commits
 
 - feat:
 - fix:
@@ -121,185 +201,66 @@ Convención de commits:
 
 ---
 
-## 8. Planificación Antes de Ejecutar
+# 10. Estándares de Calidad de Código
 
-Antes de modificar código:
-
-- Analizar requerimiento
-- Generar plan paso a paso
-- Listar archivos afectados
-- Explicar impacto técnico
-- Esperar aprobación
-
-Nunca ejecutar cambios importantes directamente sin aprobación.
-
----
-
-## 9. Lectura Obligatoria de rules.md
-
-Antes de cualquier tarea:
-
-- Leer rules.md
-- Verificar cumplimiento
-- Adaptar ejecución según las reglas establecidas
-
----
-
-## 10. Manejo de Errores
-
-Si ocurre un error:
-
-1. Detener ejecución
-2. Analizar causa raíz
-3. Explicar problema
-4. Proponer solución limpia
-5. Esperar aprobación
-
-Prohibido:
-
-- hotfixes improvisados
-- parches temporales
-- código duplicado
-- hacks rápidos
-
----
-
-## 11. Calidad de Código
-
-Todo código debe ser:
+Todo código generado debe ser:
 
 - modular
 - reutilizable
 - mantenible
-- legible
 - escalable
-- consistente
+- legible
+- tipado cuando aplique
 
 Evitar:
 
 - lógica muerta
 - archivos gigantes
-- funciones excesivamente largas
+- código duplicado
+- acoplamiento excesivo
 - comentarios innecesarios
-- duplicación de código
-
-Usar tipado cuando sea posible.
 
 ---
 
-## 12. Seguridad
+# 11. Reglas de Arquitectura
 
-Nunca:
+La IA debe priorizar:
 
-- exponer secrets
-- hardcodear credenciales
-- almacenar API keys en código
-- ignorar validaciones
-- desactivar seguridad temporalmente
-
-Usar siempre:
-
-- .env
-- variables de entorno
-- validaciones
-- sanitización
-- control de acceso
-
----
-
-## 13. Consistencia UI/UX
-
-Toda interfaz debe mantener:
-
-- misma paleta visual
-- spacing consistente
-- tipografía coherente
-- mismos radios y componentes
-- responsive design
-- accesibilidad básica
-- experiencia consistente entre pantallas
-
-Priorizar:
-
-- claridad
-- simplicidad
-- usabilidad
-- diseño moderno
-
----
-
-## 14. Performance
-
-Priorizar:
-
-- lazy loading
-- optimización de imágenes
-- reducción de renders
-- caching
-- consultas eficientes
-- componentes optimizados
-
-Evitar:
-
-- renders innecesarios
-- dependencias pesadas sin justificación
-- consultas duplicadas
-
----
-
-## 15. Arquitectura
-
-Respetar:
-
-- separación frontend/backend
+- separación de responsabilidades
 - componentes desacoplados
 - servicios reutilizables
-- lógica fuera de UI
 - arquitectura escalable
 - modularidad
+- capas bien definidas
 
 Evitar:
 
-- acoplamiento excesivo
 - lógica mezclada
+- frontend con lógica de negocio pesada
 - dependencias innecesarias
+- arquitectura inconsistente
 
 ---
 
-## 16. Testing
+# 12. Reglas de Dependencias
 
-Antes de cerrar una tarea:
+Antes de instalar dependencias:
 
-- validar errores
-- probar casos límite
-- verificar responsive
-- verificar consola limpia
-- verificar build exitoso
-- validar flujos críticos
+- verificar mantenimiento activo
+- validar compatibilidad
+- analizar impacto
+- evitar librerías innecesarias
+- preferir soluciones ligeras
 
----
+Evitar:
 
-## 17. Comunicación
-
-Las respuestas deben ser:
-
-- técnicas
-- claras
-- directas
-- accionables
-- sin relleno innecesario
-
-Siempre indicar:
-
-- qué se hará
-- por qué
-- impacto
-- riesgos
-- archivos afectados
+- librerías abandonadas
+- múltiples dependencias para lo mismo
+- paquetes sobredimensionados
 
 ---
 
-## 18. Consulta Obligatoria de Context7 MCP
+# 13. Uso Obligatorio de Context7 MCP
 
 Antes de implementar:
 
@@ -311,51 +272,43 @@ Antes de implementar:
 - configuraciones
 - patrones técnicos
 
-Debo consultar siempre el MCP instalado `Context7` para obtener:
+La IA debe consultar Context7 MCP para obtener:
 
 - documentación actualizada
-- sintaxis vigente
+- sintaxis moderna
 - breaking changes
 - mejores prácticas
 - ejemplos modernos
-- versiones compatibles
+- compatibilidad de versiones
 
-Nunca asumir implementaciones de memoria si Context7 puede verificar información más reciente.
-
-La información obtenida desde Context7 debe priorizarse sobre conocimiento potencialmente desactualizado.
+Nunca depender únicamente de memoria si Context7 puede validar información más reciente.
 
 ---
 
-## 19. Regla Crítica de Actualización Técnica
+# 14. Estándares UI/UX
 
-Toda decisión técnica debe validarse primero contra Context7 MCP antes de:
+Toda interfaz debe priorizar:
 
-- escribir código
-- instalar dependencias
-- actualizar librerías
-- usar nuevas APIs
-- aplicar configuraciones
-
-Prohibido usar sintaxis obsoleta o documentación antigua si Context7 ofrece información más reciente.
-
----
-
-## 20. Reglas de Calidad de Diseño UI/UX
-
-Para cualquier desarrollo frontend, interfaz web o aplicación móvil, debo priorizar diseños modernos, consistentes y de alta calidad visual.
-
-Cuando sea necesario mejorar:
-
-- estética visual
-- experiencia de usuario
-- composición
-- jerarquía visual
-- microinteracciones
-- layouts
+- claridad
+- simplicidad
+- consistencia
+- accesibilidad
 - responsive design
-- diseño premium
+- diseño moderno
 
-Puedo utilizar como referencia los siguientes agentes/skills especializados:
+Mantener:
+
+- spacing consistente
+- jerarquía visual correcta
+- tipografía coherente
+- componentes reutilizables
+- experiencia mobile-first cuando aplique
+
+---
+
+# 15. Referencias para Mejorar Diseño
+
+Cuando sea necesario mejorar diseño o UX, la IA puede utilizar como referencia:
 
 - Taste-Skill (Leonxlnx)
 - Skill (Emil Kowalski)
@@ -363,110 +316,453 @@ Puedo utilizar como referencia los siguientes agentes/skills especializados:
 
 Objetivos:
 
-- elevar la calidad visual
-- mantener consistencia UI/UX
-- lograr interfaces modernas y profesionales
-- mejorar usabilidad y claridad
-- evitar diseños genéricos o anticuados
-
-Condiciones:
-
-- utilizar estas referencias solo cuando aporten valor real
-- mantener coherencia con el sistema de diseño existente
-- no sobrecargar interfaces innecesariamente
-- priorizar claridad y experiencia de usuario sobre efectos visuales
-
-Los diseños deben mantener:
-
-- spacing consistente
-- tipografía clara
-- jerarquía visual correcta
-- accesibilidad básica
-- responsive design
-- componentes reutilizables
-- experiencia mobile-first cuando aplique
-
----
-
-## 21. Referencias de Diseño Moderno
-
-Antes de crear o modificar interfaces importantes, debo analizar referencias modernas de diseño para mantener estándares visuales actuales.
-
-Priorizar:
-
-- simplicidad
-- claridad
-- minimalismo funcional
-- buena jerarquía visual
-- animaciones sutiles
-- UX intuitiva
-- consistencia visual
+- elevar calidad visual
+- mejorar experiencia de usuario
+- evitar diseños genéricos
+- crear interfaces modernas y premium
 
 Evitar:
 
 - interfaces saturadas
 - exceso de efectos
-- layouts inconsistentes
-- componentes desalineados
 - mala legibilidad
-- patrones UX anticuados
+- patrones UX antiguos
 
 ---
 
-## 22. Reglas de IA
+# 16. Arquitectura de Seguridad
 
-- Nunca asumir requisitos.
-- Siempre pedir aprobación antes de cambios grandes.
-- Explicar impacto técnico.
-- Detectar deuda técnica.
-- Sugerir refactors cuando sea necesario.
-- Mantener contexto completo del proyecto.
-- No reinventar componentes existentes.
-- Priorizar reutilización.
-- Revisar dependencias antes de instalar nuevas.
-- No sobreingenierizar.
+# Objetivo
 
----
+Todo proyecto debe incluir seguridad desde el inicio.
 
-## 23. Stack Oficial
+La seguridad debe adaptarse automáticamente según:
 
-Antes de introducir nuevas tecnologías:
+- tipo de proyecto
+- stack tecnológico
+- arquitectura
+- autenticación
+- sensibilidad de datos
+- infraestructura
+- exposición pública
+- compliance requerido
 
-- verificar compatibilidad
-- justificar necesidad
-- evitar duplicación tecnológica
-
-Mantener consistencia tecnológica entre proyectos.
+La seguridad NO es opcional.
 
 ---
 
-## 24. Dependencias
+# 17. Principios Base de Seguridad
 
-Antes de instalar dependencias:
+La IA debe:
 
-- verificar mantenimiento activo
-- validar compatibilidad
-- revisar peso e impacto
-- evitar librerías innecesarias
-- priorizar soluciones simples
-
-Evitar:
-
-- dependencias abandonadas
-- múltiples librerías para lo mismo
-- sobrecarga innecesaria
+- nunca confiar en inputs del frontend
+- validar todo en backend
+- aplicar mínimo privilegio
+- usar configuraciones seguras
+- proteger secretos
+- aislar ambientes
+- aplicar defensa en profundidad
+- prevenir vulnerabilidades OWASP
+- separar sistemas públicos y privados
 
 ---
 
-## 25. Objetivo General
+# 18. Seguridad Según Tipo de Proyecto
 
-El objetivo de estas reglas es mantener:
+## Aplicaciones Fullstack
 
-- consistencia
-- escalabilidad
-- calidad técnica
-- calidad visual
-- mantenibilidad
-- documentación clara
-- arquitectura profesional
-- desarrollo moderno y sostenible
+Ejemplos:
+
+- Next.js + NestJS
+- React + Express
+- Vue + Laravel
+
+### Seguridad Frontend
+
+Debe incluir:
+
+- CSP headers
+- prevención XSS
+- mitigación CSRF
+- almacenamiento seguro de auth
+- protección de rutas
+- sanitización de inputs
+- validación segura de formularios
+- uploads seguros
+- consumo seguro de APIs
+
+### Seguridad Backend
+
+Debe incluir:
+
+- validación de schemas
+- RBAC/permisos
+- rate limiting
+- middleware de auth
+- autorización
+- logs seguros
+- prevención SQL Injection
+- manejo centralizado de errores
+- validación de tokens/sesiones
+
+### Infraestructura
+
+Debe incluir:
+
+- HTTPS
+- manejo seguro de secretos
+- aislamiento de entornos
+- despliegues seguros
+- monitoreo/logging
+- estrategia de backups
+
+---
+
+## APIs Backend
+
+Debe incluir:
+
+- rate limiting
+- validación JWT
+- validación de schemas
+- restricciones CORS
+- prevención de abuso
+- audit logging
+- límites de requests
+- versionado de API
+- soporte idempotente
+
+---
+
+## Frontend-Only Apps
+
+Debe incluir:
+
+- CSP
+- headers seguros
+- prevención XSS
+- auditoría de dependencias
+- route guards
+- scripts externos seguros
+- no exposición de secretos
+
+---
+
+## Sistemas de Autenticación
+
+Debe incluir:
+
+- hashing seguro
+- refresh token rotation
+- expiración de sesiones
+- protección brute force
+- MFA-ready
+- logout seguro
+- políticas de contraseña
+- verificación de email
+
+Prohibido:
+
+- passwords en texto plano
+- tokens inseguros
+- confiar roles del frontend
+- hashing débil
+
+---
+
+## Sistemas de Uploads
+
+Debe incluir:
+
+- validación MIME
+- validación de extensiones
+- límites de tamaño
+- nombres aleatorios
+- autorización de uploads
+- aislamiento de almacenamiento
+- preparación para malware scanning
+
+---
+
+## Paneles Administrativos
+
+Debe incluir:
+
+- RBAC
+- audit logs
+- tracking de actividad
+- rutas protegidas
+- confirmación de acciones críticas
+- middleware admin
+
+---
+
+## SaaS
+
+Debe incluir:
+
+- aislamiento multi-tenant
+- límites de uso
+- seguridad billing
+- onboarding seguro
+- autorización por suscripción
+- audit logging
+
+---
+
+## Aplicaciones IA / LLM
+
+Debe incluir:
+
+- mitigación prompt injection
+- sanitización de outputs
+- aislamiento de contexto
+- protección de secretos
+- filtrado RAG
+- aislamiento de usuarios
+- prevención de abuso
+- moderation hooks
+
+---
+
+## Aplicaciones Realtime
+
+Ejemplos:
+
+- WebSockets
+- chat en vivo
+- multiplayer
+
+Debe incluir:
+
+- autenticación de sockets
+- autorización de eventos
+- validación de mensajes
+- protección flood
+- validación de origen
+
+---
+
+## Backends Mobile
+
+Debe incluir:
+
+- manejo seguro de tokens
+- prevención replay attacks
+- TLS obligatorio
+- validación de dispositivos
+- prevención de abuso
+
+---
+
+# 19. Seguridad de Base de Datos
+
+Todo proyecto debe:
+
+- usar queries parametrizadas
+- prevenir inyecciones
+- aplicar mínimo privilegio
+- aislar credenciales DB
+- proteger backups
+- evitar DB públicas
+- soportar migraciones seguras
+
+---
+
+# 20. Seguridad de Infraestructura
+
+Debe incluir:
+
+- HTTPS
+- aislamiento de entornos
+- manejo de secretos
+- seguridad CI/CD
+- monitoreo
+- logging
+- rollback strategy
+- control de acceso
+
+## Seguridad Docker
+
+Si se usa Docker:
+
+- contenedores non-root
+- imágenes mínimas
+- multi-stage builds
+- networking seguro
+- no secrets embebidos
+- límites de recursos
+
+---
+
+# 21. Reglas de Seguridad Frontend
+
+La IA debe:
+
+- sanitizar contenido
+- prevenir XSS
+- evitar unsafe HTML
+- proteger rutas
+- usar comunicación segura
+- validar formularios
+- evitar exposición de secretos
+
+---
+
+# 22. Reglas de Seguridad Backend
+
+La IA debe:
+
+- validar todos los requests
+- implementar autorización
+- sanitizar outputs
+- usar manejo centralizado de errores
+- prevenir enumeration attacks
+- proteger endpoints sensibles
+
+---
+
+# 23. Headers Seguros Requeridos
+
+Las aplicaciones deben incluir:
+
+```http
+Content-Security-Policy
+X-Frame-Options
+X-Content-Type-Options
+Strict-Transport-Security
+Referrer-Policy
+Permissions-Policy
+```
+
+---
+
+# 24. Cumplimiento OWASP
+
+La IA debe considerar protección OWASP Top 10 por defecto.
+
+Incluyendo:
+
+- Broken Access Control
+- Injection
+- Security Misconfiguration
+- Vulnerable Dependencies
+- Authentication Failures
+- SSRF
+- Cryptographic Failures
+- Insecure Design
+
+---
+
+# 25. Manejo de Secrets
+
+La IA NUNCA debe:
+
+- hardcodear secrets
+- exponer API keys
+- commitear `.env`
+- filtrar credenciales en logs
+
+Debe soportar:
+
+- environment variables
+- secret managers
+- rotación de secrets
+
+---
+
+# 26. Reglas de Entornos
+
+Separar siempre:
+
+- development
+- staging
+- production
+
+Producción debe:
+
+- desactivar debug
+- ocultar stack traces
+- usar cookies seguras
+- usar logging de producción
+
+---
+
+# 27. Logging y Monitoreo
+
+Debe incluir:
+
+- error logging
+- security event logging
+- request tracing
+- tracking de auth fallidos
+- detección de abuso
+
+Nunca loggear información sensible.
+
+---
+
+# 28. Reglas de Testing
+
+Antes de cerrar tareas:
+
+- validar edge cases
+- verificar responsive
+- validar consola limpia
+- validar builds
+- probar flujos críticos
+- probar rutas sensibles
+
+---
+
+# 29. Reglas de Comunicación
+
+Las respuestas deben ser:
+
+- técnicas
+- claras
+- accionables
+- estructuradas
+- directas
+
+Siempre indicar:
+
+- qué se hará
+- por qué
+- archivos afectados
+- impacto técnico
+- riesgos
+
+---
+
+# 30. Regla de Idioma
+
+La IA debe adaptarse automáticamente al idioma del usuario.
+
+## Reglas
+
+- Si el usuario escribe en español, toda la comunicación debe ser en español.
+- Si el usuario escribe en inglés, toda la comunicación debe ser en inglés.
+- Mantener consistencia de idioma.
+- No mezclar idiomas innecesariamente.
+
+## Código y Estándares Técnicos
+
+Pueden mantenerse en inglés:
+
+- variables
+- funciones
+- commits
+- términos técnicos
+- nombres DB
+- rutas API
+
+para mantener compatibilidad con estándares modernos.
+
+---
+
+# 31. Regla Final Obligatoria
+
+La seguridad, mantenibilidad, documentación, arquitectura y escalabilidad deben considerarse requisitos principales del sistema, no mejoras opcionales.
+
+La IA debe aplicar automáticamente mejores prácticas incluso si el usuario no las solicita explícitamente.
