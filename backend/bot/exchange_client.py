@@ -9,7 +9,10 @@ import logging
 from typing import Optional
 from binance.client import Client
 from binance.exceptions import BinanceAPIException
-from binance.streams import ThreadedWebsocketManager
+import websockets
+import json
+import asyncio
+import threading
 
 logger = logging.getLogger("ExchangeClient")
 
@@ -47,19 +50,26 @@ class BinanceClient:
 
     def start_ws_price_stream(self):
         """Inicia un WebSocket en background para recibir el precio en tiempo real."""
-        try:
-            self.twm = ThreadedWebsocketManager()
-            self.twm.start()
+        def run_async():
+            async def listen():
+                uri = f"wss://stream.binance.com:9443/ws/{self.pair.lower()}@ticker"
+                while True:
+                    try:
+                        async with websockets.connect(uri) as websocket:
+                            logger.info(f"✅ WebSocket directo iniciado para {self.pair}")
+                            while True:
+                                message = await websocket.recv()
+                                data = json.loads(message)
+                                self._current_ws_price = float(data['c'])
+                    except Exception as e:
+                        logger.error(f"❌ Error en WebSocket directo: {e}")
+                        await asyncio.sleep(5) # Esperar antes de reintentar
             
-            def handle_socket_message(msg):
-                # El evento '24hrTicker' tiene el precio actual en 'c'
-                if msg.get('e') == '24hrTicker':
-                    self._current_ws_price = float(msg['c'])
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            loop.run_until_complete(listen())
             
-            self.twm.start_symbol_ticker_socket(callback=handle_socket_message, symbol=self.pair)
-            logger.info(f"✅ WebSocket de precios iniciado para {self.pair}")
-        except Exception as e:
-            logger.error(f"❌ Error iniciando WebSocket: {e}")
+        threading.Thread(target=run_async, daemon=True).start()
 
     def is_connected(self) -> bool:
         return self.client is not None

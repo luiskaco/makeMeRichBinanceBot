@@ -27,15 +27,18 @@ uvicorn api.main:app --host 0.0.0.0 --port 8000
 ---
 
 ## 💻 2. Cómo Arrancar en Windows (Local)
-Si estás en tu computadora personal, los comandos cambian un poco:
+Si estás usando **PowerShell** en Windows (lo recomendado), los comandos son:
 
 1. **Entrar a la carpeta:** `cd D:\LabIA\botGridBinance01`
-2. **Activar entorno:** `.\venv\Scripts\activate`
+2. **Activar entorno:** `.\venv\Scripts\Activate.ps1`
 3. **Entrar al backend:** `cd backend`
 4. **Lanzar bot:** `uvicorn api.main:app --reload`
 
-*Nota: Si Windows te da un error de seguridad al activar el entorno, usa este comando:*
-`powershell -ExecutionPolicy ByPass -File .\venv\Scripts\activate.ps1`
+*Nota: Si Windows te da un error de seguridad (Execution Policy) al activar el entorno, puedes solucionarlo ejecutando esto una sola vez:*
+`Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`
+
+*O también puedes arrancar saltándote la política directamente con:*
+`powershell -ExecutionPolicy ByPass -File .\venv\Scripts\Activate.ps1`
 
 ---
 

@@ -1,5 +1,18 @@
 # 08_CHANGELOG - Registro de Cambios
 
+## [2026-05-09] - Seguridad Avanzada, Estabilidad y Compatibilidad
+### Añadido
+- **Protección JWT en WebSockets:** El endpoint `/api/ws/status` ahora requiere autenticación mediante token JWT pasado por query params.
+- **Broadcaster de Estado:** Implementación de `ConnectionManager` para centralizar el envío de estado a múltiples clientes suscritos al WebSocket, reduciendo la carga de base de datos a una consulta por segundo en total.
+- **Recuperación de Órdenes:** Lógica en `GridEngine` para reponer órdenes canceladas o rechazadas en Binance, manteniendo la integridad de la malla (grid).
+
+### Cambios
+- **WebSocket Nativo de Binance:** Reemplazo de `ThreadedWebsocketManager` de `python-binance` por una implementación propia usando la librería `websockets` en un hilo independiente, solucionando incompatibilidades con Python 3.14.
+
+### Corregido
+- **Error de Columna en DB:** Eliminación de `grid_bot.db` para forzar la recreación del esquema con las columnas `session_profit_usdt` y `session_cycles`.
+- **Import de Binance:** Corrección del import de `ThreadedWebsocketManager` en `exchange_client.py` que causaba `ModuleNotFoundError`.
+
 ## [2026-05-04] - Optimización de Rendimiento y Habilidades de Agente
 ### Añadido
 - **Optimización de API (Batching):** Reducción masiva de llamadas a la API de Binance en modo REAL. Se pasó de una verificación individual por cada orden abierta a una única consulta por lotes (`get_open_orders`) por cada tick. Esto reduce el tráfico de red hasta en un 99% para grids de 100 niveles.
