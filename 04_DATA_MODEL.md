@@ -58,6 +58,8 @@ El estado global del bot, diseñado para ser un registro único ("singleton") de
 | `current_price` | Float Nullable| Último precio conocido por el bot. |
 | `total_profit_usdt`| Float | Total P&L de todos los ciclos completados. |
 | `total_cycles` | Integer | Número total de ciclos (Buy + Sell) cerrados. |
+| `session_profit_usdt`| Float | P&L acumulado en la sesión actual. |
+| `session_cycles` | Integer | Ciclos completados en la sesión actual. |
 | `daily_profit_usdt`| Float | P&L realizado durante las últimas 24 hrs o reseteo diario. |
 | `open_orders_count`| Integer | Contador de órdenes actuales marcadas como OPEN. |
 | `last_tick_at` | DateTime UTC Nullable | Última vez que el bot procesó un precio/tick. |

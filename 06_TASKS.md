@@ -12,13 +12,13 @@
 ## Fase 2: Conectividad y Datos 🔌
 - [x] Implementar `BinanceClient` para autenticación y órdenes REST.
 - [x] Script de prueba de conexión y balance en `scratch/test_binance_connection.py`.
-- [ ] Mover captura de datos de precio de Polling a WebSockets nativos de Binance para reducir latencia (Future Scope).
+- [x] Mover captura de datos de precio de Polling a WebSockets nativos de Binance para reducir latencia.
 
 ## Fase 3: Motor de Grid Trading ⚙️
 - [x] Lógica de cálculo de niveles de Grid matemática (`strategy.py`).
 - [x] Implementar `GridEngine` para gestión de órdenes y estado.
 - [x] Integrar `SIMULATION` mode (Paper Trading interno) en el Engine.
-- [ ] Implementar sistema robusto de reconciliación contra discrepancias de estado por cortes de red.
+- [x] Implementar sistema robusto de reconciliación contra discrepancias de estado por cortes de red.
 
 ## Fase 4: API y Dashboard 📊
 - [x] Crear servidor FastAPI base (`api/main.py`) con endpoints críticos.
@@ -26,7 +26,7 @@
 - [x] Endpoints para control de estados: Start, Stop, Emergency Stop.
 - [x] Endpoint de `/api/status` completo para el frontend.
 - [x] Diseñar Dashboard HTML/JS con visualización básica.
-- [ ] Migrar comunicación Frontend <-> Backend de Polling HTTP a WebSockets locales para latencia 0 en la UI.
+- [x] Migrar comunicación Frontend <-> Backend de Polling HTTP a WebSockets locales para latencia 0 en la UI.
 
 ## Fase 5: Persistencia y Riesgo 🛡️
 - [x] Lógica de Kill Switch (Emergency Stop).
@@ -50,7 +50,7 @@
 ---
 
 ## Bitácora de Estado Actual
-* **Motor**: Operativo en modo `SIMULATION` y `REAL`. Optimizado con Batching y Trailing logic diseñada.
-* **API/Persistencia**: Diseño profesional de SDD actualizado, auditoría activa.
-* **UI**: Dashboard Pro activo.
-* **Siguiente Paso Crítico**: Implementar la persistencia histórica del Profit para no perder el tracking al reiniciar.
+* **Motor**: Operativo en modo `SIMULATION` y `REAL`. Optimizado con WebSockets directos y recuperación de órdenes.
+* **API/Persistencia**: WebSockets con Broadcaster y protección JWT implementados.
+* **UI**: Dashboard reactivo por WebSockets.
+* **Siguiente Paso Crítico**: Cerrar el ciclo actual y planificar Fase 7 (Seguridad Avanzada) si se requiere.

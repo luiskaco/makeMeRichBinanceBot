@@ -5,7 +5,7 @@ El sistema está implementado como un monolito simple y directo para operar loca
 
 ```mermaid
 graph TD
-    UI[Web Dashboard HTML/JS] <-->|REST API (Polling)| API[FastAPI / main.py]
+    UI[Web Dashboard HTML/JS] <-->|WebSockets (Real-time)| API[FastAPI / main.py]
     API -->|Analíticas| ANALYTICS[Analytics Logic]
     API --> ENGINE[Grid Engine]
     API --> DB[(SQLite / models.py)]
@@ -51,5 +51,5 @@ Dado que el diseño es un MVP local:
 | Limitante | Impacto |
 | :--- | :--- |
 | **SQLite Local** | Funciona perfecto para 1 usuario, no escala para cientos de bots en la nube simultáneos por el bloqueo de escritura. |
-| **Polling HTTP** | El dashboard recarga la información cada pocos segundos; consume un ligero ancho de banda extra comparado con WebSockets pero simplifica inmensamente el código backend MVP. |
+| **WebSockets** | El dashboard recibe actualizaciones en tiempo real. Se optimizó con un Broadcaster para evitar sobrecargar la base de datos con múltiples clientes. |
 | **Monolito** | Las fallas catastróficas en el bot podrían tumbar la API de monitoreo si no se manejan excepciones a nivel del motor. |
