@@ -6,6 +6,7 @@ import sys
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from typing import Optional
 
 from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect, Query
 from fastapi.staticfiles import StaticFiles
@@ -88,7 +89,8 @@ async def broadcast_status_loop():
                         "session_cycles": getattr(state, 'session_cycles', 0) if state else 0,
                         "open_orders_count": open_orders,
                         "filled_today": filled_today,
-                        "last_tick": state.last_tick_at.isoformat() if state and state.last_tick_at else None,
+                        "last_tick": (state.last_tick_at.isoformat() if state.last_tick_at.tzinfo else state.last_tick_at.isoformat() + "Z") if state and state.last_tick_at else None,
+                        "started_at": (state.started_at.isoformat() if state.started_at.tzinfo else state.started_at.isoformat() + "Z") if state and state.started_at else None,
                     }
                 await manager.broadcast(data)
             except Exception as e:
@@ -145,8 +147,8 @@ class GridStartRequest(BaseModel):
     capital: float
     pair: str = "BTCUSDT"
     grid_type: str = "arithmetic"  # arithmetic | geometric | fibonacci
-    stop_loss: float = None
-    take_profit: float = None
+    stop_loss: Optional[float] = None
+    take_profit: Optional[float] = None
 
 
 class ModeRequest(BaseModel):
@@ -183,7 +185,8 @@ def get_status(db: Session = Depends(get_db), current_user: str = Depends(auth.g
         "session_cycles": getattr(state, 'session_cycles', 0) if state else 0,
         "open_orders_count": open_orders,
         "filled_today": filled_today,
-        "last_tick": state.last_tick_at.isoformat() if state and state.last_tick_at else None,
+        "last_tick": (state.last_tick_at.isoformat() if state.last_tick_at.tzinfo else state.last_tick_at.isoformat() + "Z") if state and state.last_tick_at else None,
+        "started_at": (state.started_at.isoformat() if state.started_at.tzinfo else state.started_at.isoformat() + "Z") if state and state.started_at else None,
         "grid_config": {
             "pair": config.pair,
             "lower": config.lower_price,

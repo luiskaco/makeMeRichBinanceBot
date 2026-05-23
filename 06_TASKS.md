@@ -39,6 +39,7 @@
 - [x] Script de despliegue automatizado para GCP (`deploy_gcp.sh`).
 - [x] Documentación completa para gestión de servidor y Windows.
 - [x] Optimización de Responsive Design para monitoreo desde móviles.
+- [x] Implementar contador de tiempo de ejecución (días/horas/minutos) en el dashboard.
 
 ## Fase 7: Seguridad Avanzada y Hardening 🔐
 - [ ] Implementar **Autenticación de Dos Factores (2FA)** mediante TOTP (Google Authenticator).
@@ -49,8 +50,27 @@
 
 ---
 
+## Fase 8: Detección de Tendencia (Smart Grid) 📈
+
+> **Objetivo:** Mejorar la rentabilidad del grid bot evitando operar en mercados con tendencia bajista pronunciada, donde el grid pierde dinero comprando en caída libre.
+
+- [ ] Implementar módulo `trend_detector.py` en `backend/bot/` con lógica de análisis de tendencia.
+  - [ ] Calcular EMA-50 y EMA-200 sobre datos de velas (`/api/v3/klines`) para detectar cruce de medias.
+  - [ ] Calcular ADX (Average Directional Index) para medir fuerza de tendencia (umbral: ADX > 25 = tendencia fuerte).
+  - [ ] Implementar indicador RSI en timeframe diario para detectar condiciones de sobreventa/sobrecompra extremas.
+- [ ] Integrar `TrendDetector` en `GridEngine` para pausar el bot automáticamente.
+  - [ ] Condición de pausa: precio debajo de EMA-200 AND ADX > 25 (tendencia bajista fuerte).
+  - [ ] Condición de reanudación: precio retoma posición sobre EMA-50 por N velas consecutivas.
+  - [ ] Respetar siempre el Stop Loss global aunque el bot esté "pausado".
+- [ ] Agregar endpoint `/api/trend/status` en FastAPI para exponer el estado de la tendencia.
+- [ ] Agregar sección "Trend Monitor" al Dashboard con semáforo visual (🟢 Lateral / 🟡 Tendencia Débil / 🔴 Tendencia Fuerte).
+- [ ] Añadir parámetros configurables en el startup: `trend_detection_enabled`, `ema_fast`, `ema_slow`, `adx_threshold`.
+- [ ] Backtest básico: comparar P&L del grid con/sin detección de tendencia usando datos históricos de Binance.
+
+---
+
 ## Bitácora de Estado Actual
 * **Motor**: Operativo en modo `SIMULATION` y `REAL`. Optimizado con WebSockets directos y recuperación de órdenes.
 * **API/Persistencia**: WebSockets con Broadcaster y protección JWT implementados.
 * **UI**: Dashboard reactivo por WebSockets.
-* **Siguiente Paso Crítico**: Cerrar el ciclo actual y planificar Fase 7 (Seguridad Avanzada) si se requiere.
+* **Siguiente Paso Crítico**: Fase 7 (Seguridad Avanzada) o Fase 8 (Detección de Tendencia) según prioridad.

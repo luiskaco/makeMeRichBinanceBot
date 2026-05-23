@@ -121,7 +121,7 @@
   main { max-width: 1300px; margin: 40px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 24px; }
   
   /* Stats Row */
-  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; }
   
   .stat-card {
     display: flex; flex-direction: column; gap: 4px;
@@ -136,6 +136,7 @@
   .stat-card:nth-child(2)::before { background: var(--accent-green); }
   .stat-card:nth-child(3)::before { background: var(--accent-purple); }
   .stat-card:nth-child(4)::before { background: var(--accent-red); }
+  .stat-card:nth-child(5)::before { background: var(--accent-blue); opacity: 0.8; }
 
   .stat-label { font-size: 12px; font-weight: 500; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
   .stat-value { font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 600; letter-spacing: -1px; }
@@ -491,6 +492,10 @@
       <span class="stat-label">Órdenes Abiertas</span>
       <span class="stat-value" id="stat-orders">0</span>
     </div>
+    <div class="glass-panel stat-card">
+      <span class="stat-label">Días de Ejecución</span>
+      <span class="stat-value" id="stat-time">0d 0h 0m</span>
+    </div>
   </div>
 
   <div class="content-grid">
@@ -728,6 +733,8 @@ async function loadStatus() {
   updateStatusUI(d);
 }
 
+let botStartedAt = null;
+
 function updateStatusUI(d) {
   botRunning = d.bot_running;
 
@@ -776,6 +783,9 @@ function updateStatusUI(d) {
 
   document.getElementById('stat-cycles').textContent = d.total_cycles || 0;
   document.getElementById('stat-orders').textContent = d.open_orders_count || 0;
+  
+  botStartedAt = d.started_at;
+  updateTimeCounter();
 
   // Toggles
   const btnSim = document.getElementById('btn-sim');
@@ -803,6 +813,28 @@ function updateStatusUI(d) {
     document.getElementById(id).disabled = botRunning;
   });
 }
+
+function updateTimeCounter() {
+  if (!botStartedAt || !botRunning) {
+    document.getElementById('stat-time').textContent = '---';
+    return;
+  }
+  const start = new Date(botStartedAt);
+  const now = new Date();
+  let diff = now - start;
+  
+  // Evitar valores negativos por desfase de reloj entre servidor y cliente
+  if (diff < 0) diff = 0;
+  
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+  const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+  
+  document.getElementById('stat-time').textContent = `${days}d ${hours}h ${minutes}m`;
+}
+
+// Actualizar el contador cada minuto si el bot está corriendo
+setInterval(updateTimeCounter, 60000);
 
 let statusWs = null;
 function initStatusWebSocket() {

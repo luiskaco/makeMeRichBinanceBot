@@ -1,5 +1,9 @@
 # 08_CHANGELOG - Registro de Cambios
 
+## [2026-05-11] - Documentación y Configuración
+### Añadido
+- **Guía de Configuración Inicial:** Se agregó la sección "Paso 0: Configuración Inicial (Variables de Entorno)" en `INSTRUCCIONES_SERVIDOR.md` para evitar errores por falta de `SECRET_KEY` en el despliegue.
+
 ## [2026-05-09] - Seguridad Avanzada, Estabilidad y Compatibilidad
 ### Añadido
 - **Protección JWT en WebSockets:** El endpoint `/api/ws/status` ahora requiere autenticación mediante token JWT pasado por query params.
@@ -78,7 +82,13 @@
 - **Renderizado de Gráfica**: Solucionado error `addCandlestickSeries is not a function` fijando la versión de Lightweight Charts a la 4.2.1.
 - **Foto Inicial**: El bot ahora toma una captura de capital al iniciar para evitar gráficas vacías.
 
-## [1.0.0] - 2026-05-01
+## [1.0.1] - 2026-05-15
+### Added
+- Contador de tiempo de ejecución (días/horas/minutos) desde el inicio de la estrategia.
+- Inclusión de `started_at` en el estado del bot (Backend & Frontend).
+- Visualización de "Días de Ejecución" en el dashboard.
+
+## [1.0.0] - 2026-05-14
 ### Added
 - **Interfaz Neural Grid:** Rediseño completo bajo estética Glassmorphism/Premium.
 - **Gráficos TradingView:** Integración de `lightweight-charts` para visualización de la red sobre el precio real.

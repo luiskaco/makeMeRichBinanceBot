@@ -4,6 +4,68 @@ Esta guía contiene todos los comandos necesarios para mantener tu bot funcionan
 
 ---
 
+## 🔑 0. Clonar el repositorio con SSH (Nuevo VPS)
+
+Si estás configurando un VPS desde cero, sigue estos pasos para clonar el proyecto usando GitHub y llaves SSH.
+
+1. **Generar una llave SSH en el servidor:**
+   ```bash
+   ssh-keygen -t ed25519 -C "tu_correo@ejemplo.com"
+   ```
+   *(Presiona `Enter` a todo para dejar los valores por defecto).*
+
+2. **Mostrar y copiar la llave pública:**
+   ```bash
+   cat ~/.ssh/id_ed25519.pub
+   ```
+   *Copia todo el texto que empieza con `ssh-ed25519...`*
+
+3. **Agregar la llave a GitHub:**
+   - Ve a **GitHub** > **Settings** > **SSH and GPG keys** (o entra a [https://github.com/settings/keys](https://github.com/settings/keys)).
+   - Haz clic en **New SSH key**.
+   - Ponle un título (ej: `VPS Bot Binance`) y pega la llave en "Key". Guarda.
+
+4. **Probar la conexión con GitHub:**
+   ```bash
+   ssh -T git@github.com
+   ```
+   *(Si te pregunta `Are you sure you want to continue connecting?`, escribe `yes`. Debe decirte "Hi luiskaco! You've successfully authenticated...")*
+
+5. **Clonar el proyecto:**
+   ```bash
+   git clone git@github.com:luiskaco/makeMeRichBinanceBot.git botGridBinance01
+   cd botGridBinance01
+   ```
+
+6. **Ejecutar el script de instalación automática:**
+   En lugar de instalar todo manualmente, puedes usar el script de despliegue que configurará el entorno, instalará dependencias y creará el archivo `.env`:
+   ```bash
+   chmod +x deploy_gcp.sh
+   ./deploy_gcp.sh
+   ```
+
+---
+
+## ⚙️ 0.1. Configuración Inicial (Variables de Entorno)
+
+Antes de arrancar el bot por primera vez o si ves un error de `SECRET_KEY`, debes asegurarte de que el archivo `.env` esté configurado:
+
+1. Entra a la carpeta del backend:
+   ```bash
+   cd ~/botGridBinance01/backend
+   ```
+2. Si no existe el archivo `.env`, créalo copiando el ejemplo:
+   ```bash
+   cp .env.example .env
+   ```
+3. Edita el archivo:
+   ```bash
+   nano .env
+   ```
+4. Asegúrate de que `SECRET_KEY` tenga un valor seguro (puedes usar una cadena larga aleatoria).
+
+---
+
 ## 🚀 1. Cómo Arrancar el Bot
 
 Cada vez que entres al servidor por SSH, sigue este orden exacto:
