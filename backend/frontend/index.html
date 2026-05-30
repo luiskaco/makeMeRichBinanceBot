@@ -59,18 +59,29 @@
 
   /* ── Elegant Glass Panels ── */
   .glass-panel {
-    background: var(--glass-bg);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    position: relative;
+    isolation: isolate;
     border: 1px solid var(--glass-border);
     border-radius: 20px;
     padding: 24px;
     box-shadow: var(--card-shadow);
     transition: border-color 200ms var(--ease-out), transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
   }
+  .glass-panel::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    border-radius: inherit;
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    z-index: -1;
+    pointer-events: none;
+  }
   .glass-panel:hover {
     border-color: rgba(255, 255, 255, 0.15);
     transform: translateY(-2px);
+    z-index: 20;
   }
   .glass-panel:active {
     transform: translateY(0) scale(0.99);
@@ -127,11 +138,12 @@
     display: flex; flex-direction: column; gap: 4px;
     padding: 16px 20px;
     position: relative;
-    overflow: hidden;
+    overflow: visible;
   }
   .stat-card::before {
     content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%;
     background: var(--accent-blue); opacity: 0.5;
+    border-top-left-radius: 20px; border-bottom-left-radius: 20px;
   }
   .stat-card:nth-child(2)::before { background: var(--accent-green); }
   .stat-card:nth-child(3)::before { background: var(--accent-red); opacity: 0.8; }
@@ -346,8 +358,8 @@
     border: 1px solid var(--glass-border); box-shadow: 0 10px 25px rgba(0,0,0,0.5);
     font-size: 12px; line-height: 1.5;
   }
-  @media (hover: hover) and (pointer: fine) {
-    .info-tooltip:hover .info-content { visibility: visible; opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  .info-tooltip:hover .info-content, .info-tooltip:active .info-content { 
+    visibility: visible; opacity: 1; transform: translateX(-50%) translateY(0) scale(1); 
   }
   .info-tooltip[data-instant] .info-content { transition-duration: 0ms; }
   .info-step { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
@@ -401,6 +413,8 @@
     .stat-value { font-size: 24px; }
   }
 
+  .header-actions { display: flex; align-items: center; gap: 24px; }
+
   @media (max-width: 640px) {
     body { padding-bottom: 40px; }
     main { gap: 15px; }
@@ -414,6 +428,15 @@
     .panel-header { font-size: 16px; margin-bottom: 16px; }
     
     .stat-card { padding: 15px; }
+    .stat-value { font-size: 20px; }
+    
+    .header-actions { flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
+    
+    .chart-legend {
+      position: relative; top: 0; left: 0; flex-direction: row; flex-wrap: wrap; 
+      padding: 10px; margin-bottom: 10px; justify-content: center;
+    }
+    .visualizer { height: 380px; }
     
     .banner-active { flex-direction: column; gap: 12px; text-align: center; padding: 15px; }
     .banner-active h3 { font-size: 14px; }
@@ -424,6 +447,12 @@
     .table-container { margin: 0 -16px; padding: 0 16px; } /* Pull table to edges on mobile */
     table { font-size: 12px; }
     td, th { padding: 10px; }
+    
+    #guide-overlay { padding: 16px; align-items: flex-start; padding-top: 40px; }
+    #guide-overlay .glass-panel { width: 100% !important; max-width: 100% !important; max-height: 90vh !important; padding: 20px 16px !important; }
+    #guide-overlay h2 { font-size: 18px; justify-content: flex-start !important; padding-right: 30px; text-align: left; }
+    #guide-overlay h3 { font-size: 16px !important; }
+    #guide-overlay p, #guide-overlay li { font-size: 13px !important; }
   }
 </style>
 </head>
@@ -455,21 +484,38 @@
     
     <div style="font-size: 14px; line-height: 1.6; color: var(--text-secondary); text-align: left;">
       <h3 style="color: var(--text-primary); margin-top: 15px;">¿Qué es este Bot?</h3>
-      <p>Es un bot de <strong>Grid Trading</strong>. Su objetivo es generar ganancias aprovechando la volatilidad del mercado dentro de un rango de precios definido (Precio Mínimo y Máximo).</p>
-      
+      <p>Es un bot de <strong>Grid Trading</strong>. Su objetivo es generar ganancias aprovechando la volatilidad del mercado dentro de un rango de precios definido.</p>
+      <p style="margin-top: 8px;">Si no sabes nada de trading, no te preocupes. Este bot hace algo muy simple: <strong>compra barato y vende caro de forma disciplinada.</strong></p>
+
+      <h3 style="color: var(--text-primary); margin-top: 15px;">La Analogía del Supermercado 🍎</h3>
+      <p>Imagina que eres un comerciante de manzanas. Sabes que el precio normalmente sube y baja entre $90 y $110. En lugar de comprar todo de golpe, pones ayudantes:</p>
+      <ul style="margin-left: 20px; margin-top: 8px; display: flex; flex-direction: column; gap: 4px;">
+        <li>Un ayudante compra si baja a $95.</li>
+        <li>Otro ayudante vende en cuanto sube a $100.</li>
+        <li>Otro vuelve a comprar si baja a $95 otra vez.</li>
+      </ul>
+      <p style="margin-top: 8px;"><strong>Eso es el Grid Trading:</strong> Aprovecha que el precio "zigzaguea". Cada vez que baja, compra; cada vez que sube, vende esa parte y guarda la ganancia.</p>
+
       <h3 style="color: var(--text-primary); margin-top: 15px;">Métricas Principales</h3>
       <ul style="margin-left: 20px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px;">
-        <li><span style="color:var(--accent-green);">Ganancia Total (P&L):</span> Dinero real que el bot ya "cobró" al comprar barato y vender caro.</li>
-        <li><span style="color:var(--accent-red);">Pérdida Flotante (Floating):</span> Representa la desvalorización temporal de las compras que el bot ha hecho (porque el precio actual cayó por debajo del precio de compra). <strong>No es una pérdida real hasta que decidas vender.</strong></li>
-        <li><span style="color:var(--accent-blue);">Curva de Patrimonio (Equity):</span> Suma de tu capital inicial + ganancias realizadas - pérdidas flotantes.</li>
+        <li><span style="color:var(--accent-green);">Ganancia Total (P&L):</span> Dinero real que el bot ya "cobró".</li>
+        <li><span style="color:var(--accent-red);">Pérdida Flotante (Floating):</span> Desvalorización temporal de compras. <strong>No es pérdida real hasta que decidas vender.</strong></li>
+        <li><span style="color:var(--accent-blue);">Curva de Patrimonio (Equity):</span> Suma de tu capital inicial + ganancias - pérdidas flotantes.</li>
       </ul>
-      
-      <h3 style="color: var(--text-primary); margin-top: 15px;">Reglas del Motor (Engine)</h3>
+
+      <h3 style="color: var(--text-primary); margin-top: 15px;">Tipos de Grid (Estrategia) 🧠</h3>
+      <ul style="margin-left: 20px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px;">
+        <li><strong>Aritmético:</strong> Misma distancia en dólares. Ideal para mercados laterales (aburridos).</li>
+        <li><strong>Geométrico:</strong> Misma distancia en porcentaje (ej. 1%). <strong>El más consistente y recomendado</strong> a largo plazo.</li>
+        <li><strong>Fibonacci:</strong> Busca cazar rebotes en zonas matemáticas. Para mercados que caen fuerte.</li>
+      </ul>
+
+      <h3 style="color: var(--text-primary); margin-top: 15px;">Reglas y Riesgos ⚠️</h3>
       <ol style="margin-left: 20px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px;">
-        <li>El bot <strong>solo vende más caro de lo que compra</strong>. Nunca cierra una posición en pérdida de forma automática.</li>
-        <li>Si el precio supera el Máximo del Grid, el bot habrá vendido todo tu BTC y estará 100% en USDT.</li>
-        <li>Si el precio rompe por debajo del Mínimo, el bot habrá comprado todo el BTC posible y estará esperando a que el mercado se recupere (aumentará la Pérdida Flotante).</li>
-        <li><strong>Cierre de Emergencia:</strong> Botón que cancelará todas las órdenes del exchange inmediatamente (Panic Button).</li>
+        <li>El bot <strong>solo vende más caro de lo que compra</strong>. Nunca cierra en pérdida automáticamente.</li>
+        <li><strong>Si el precio sube demasiado (sale del grid):</strong> Venderá todo, guardará ganancia y esperará.</li>
+        <li><strong>Si el precio baja demasiado:</strong> Comprará todo lo posible y quedará esperando a que el precio suba.</li>
+        <li><strong>Regla de Oro:</strong> Nunca uses dinero que necesites para el corto plazo.</li>
       </ol>
     </div>
     
@@ -488,7 +534,7 @@
     <div class="brand-title">Grid Bot <span class="brand-subtitle">BTC/USDT</span></div>
   </div>
   
-  <div style="display:flex; align-items:center; gap:24px;">
+  <div class="header-actions">
     <button onclick="showGuide(true)" style="display:flex; align-items:center; gap:6px; background:transparent; border:1px solid var(--glass-border); color:var(--accent-blue); padding:8px 16px; border-radius:20px; font-size:13px; cursor:pointer; font-family:'Inter', sans-serif; transition:all 200ms var(--ease-out);">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
       Guía y Reglas
@@ -582,29 +628,59 @@
       
       <div class="form-grid">
         <div class="input-wrapper">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <label>Precio Mínimo (USDT)</label>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <label style="display:flex; align-items:center; gap:4px;">
+              Precio Mínimo (USDT)
+              <div class="info-tooltip">
+                <span class="info-icon"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
+                <div class="info-content">Si el precio cae por debajo de este valor, el bot deja de comprar y espera a que el precio vuelva a subir.</div>
+              </div>
+            </label>
             <span style="font-size:11px; cursor:pointer; color:var(--accent-blue); background:rgba(96, 165, 250, 0.1); padding:2px 6px; border-radius:4px;" onclick="autoFillPrice('lower')">Mercado -5%</span>
           </div>
           <input type="number" class="input-field" id="cfg-lower" value="90000" step="1000">
         </div>
         <div class="input-wrapper">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <label>Precio Máximo (USDT)</label>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <label style="display:flex; align-items:center; gap:4px;">
+              Precio Máximo (USDT)
+              <div class="info-tooltip">
+                <span class="info-icon"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
+                <div class="info-content">Si el precio supera este valor, el bot venderá todo tu saldo para asegurar ganancias y se pausará.</div>
+              </div>
+            </label>
             <span style="font-size:11px; cursor:pointer; color:var(--accent-blue); background:rgba(96, 165, 250, 0.1); padding:2px 6px; border-radius:4px;" onclick="autoFillPrice('upper')">Mercado +5%</span>
           </div>
           <input type="number" class="input-field" id="cfg-upper" value="105000" step="1000">
         </div>
         <div class="input-wrapper">
-          <label>Niveles del Grid</label>
+          <label style="display:flex; align-items:center; gap:4px;">
+            Niveles del Grid
+            <div class="info-tooltip">
+              <span class="info-icon"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
+              <div class="info-content">Cuántas "trampas" pones. Pocos niveles: espera movimientos grandes. Muchos niveles: atrapa cada centavo.</div>
+            </div>
+          </label>
           <input type="number" class="input-field" id="cfg-levels" value="10" min="3" max="50">
         </div>
         <div class="input-wrapper">
-          <label>Capital Total (USDT)</label>
+          <label style="display:flex; align-items:center; gap:4px;">
+            Capital Total (USDT)
+            <div class="info-tooltip">
+              <span class="info-icon"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
+              <div class="info-content">El dinero con el que trabajará el bot. Regla de oro: nunca uses dinero que necesites para vivir.</div>
+            </div>
+          </label>
           <input type="number" class="input-field" id="cfg-capital" value="100" step="10">
         </div>
         <div class="input-wrapper">
-          <label>Tipo de Grid</label>
+          <label style="display:flex; align-items:center; gap:4px;">
+            Tipo de Grid
+            <div class="info-tooltip">
+              <span class="info-icon"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
+              <div class="info-content">Aritmético (ideal si el precio no se mueve mucho) o Geométrico (ideal y más seguro a largo plazo).</div>
+            </div>
+          </label>
           <select class="input-field" id="cfg-type">
             <option value="arithmetic">Aritmético</option>
             <option value="geometric">Geométrico</option>
@@ -612,15 +688,27 @@
           </select>
         </div>
         <div class="input-wrapper">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <label>Stop Loss (Precio USDT)</label>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <label style="display:flex; align-items:center; gap:4px;">
+              Stop Loss (Precio USDT)
+              <div class="info-tooltip">
+                <span class="info-icon"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
+                <div class="info-content">Tu "paracaídas". Si el precio baja de este nivel, el bot vende todo para evitar que pierdas más.</div>
+              </div>
+            </label>
             <span style="font-size:11px; cursor:pointer; color:var(--accent-red); background:rgba(244, 63, 94, 0.1); padding:2px 6px; border-radius:4px;" onclick="autoFillPrice('sl')">Mercado -10%</span>
           </div>
           <input type="number" class="input-field" id="cfg-sl" placeholder="Opcional">
         </div>
         <div class="input-wrapper">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <label>Take Profit (Precio USDT)</label>
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <label style="display:flex; align-items:center; gap:4px;">
+              Take Profit (Precio USDT)
+              <div class="info-tooltip">
+                <span class="info-icon"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
+                <div class="info-content">Tu "meta". Si el precio sube hasta aquí, el bot cobra todas las ganancias y se apaga victorioso.</div>
+              </div>
+            </label>
             <span style="font-size:11px; cursor:pointer; color:var(--accent-green); background:rgba(16, 185, 129, 0.1); padding:2px 6px; border-radius:4px;" onclick="autoFillPrice('tp')">Mercado +10%</span>
           </div>
           <input type="number" class="input-field" id="cfg-tp" placeholder="Opcional">
