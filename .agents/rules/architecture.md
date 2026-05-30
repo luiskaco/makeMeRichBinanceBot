@@ -1,10 +1,6 @@
 ---
+trigger: model_decision
 description: >
-  Reglas de arquitectura, escalabilidad y estructura de código.
-  Activar cuando se diseñen módulos, servicios, APIs, modelos de datos,
-  relaciones entre capas o estructura de carpetas del proyecto.
-activation: manual
-tags: [architecture, backend, api, modules, structure, scalability]
 ---
 
 # Architecture Rules
@@ -14,6 +10,7 @@ tags: [architecture, backend, api, modules, structure, scalability]
 ```
 UI → Lógica de negocio → Acceso a datos
 ```
+
 Ninguna capa salta a otra. El frontend no contiene lógica de negocio.
 
 ## Modularidad Vertical (por dominio)
@@ -33,10 +30,12 @@ Comunicación entre módulos solo a través de interfaces/contratos — nunca im
 ## Frontend Ligero
 
 El frontend maneja solo:
+
 - Presentación y estado de UI
 - Llamadas a la API del backend
 
 Nunca en el frontend:
+
 - Lógica de negocio crítica
 - Cálculos de precios, permisos o acceso
 - Decisiones de autorización
@@ -61,11 +60,13 @@ Diseñar stateless desde el inicio. Cualquier instancia debe poder manejar cualq
 - REST: recursos en plural, kebab-case (`/api/v1/blog-posts`)
 - HTTP codes correctos: `200`, `201`, `400`, `401`, `403`, `404`, `422`, `429`, `500`
 - Respuestas consistentes:
+
   ```json
   { "data": {}, "meta": {} }          // éxito
   { "error": "CODE", "message": "" }  // error
   { "errors": [{ "field": "", "message": "" }] }  // validación
   ```
+
 - No romper contratos sin deprecation period + versión nueva.
 
 ---
