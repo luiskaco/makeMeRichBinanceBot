@@ -1,5 +1,14 @@
 # 08_CHANGELOG - Registro de Cambios
 
+## [2026-05-30] - UX Premium y Monitoreo de Pérdidas
+### Añadido
+- **Métrica de Pérdida Flotante (Unrealized Loss):** Se implementó el cálculo en tiempo real de la desvalorización de las compras abiertas (`floating_pnl_usdt`) en el backend.
+- **Dashboard UI:** Nueva tarjeta explícita de "Pérdida Flotante" con tooltip explicativo en la grilla principal.
+- **UX Premium en Login:** Se agregó un spinner CSS elegante y deshabilitado temporal del botón durante el inicio de sesión para mejorar el feedback visual.
+- **Guía y Reglas del Sistema:** Nuevo botón interactivo en la cabecera que abre un modal explicativo sobre el funcionamiento del bot y sus métricas clave.
+### Modificado
+- **Design Engineering:** Limpieza de interfaz eliminando emojis por SVG, mejora de legibilidad en fila CANCELLED, animaciones fluidas con transform-origin para tooltips, y mejoras en "Zero States" (Heatmap y valores en $0.00).
+
 ## [2026-05-11] - Documentación y Configuración
 ### Añadido
 - **Guía de Configuración Inicial:** Se agregó la sección "Paso 0: Configuración Inicial (Variables de Entorno)" en `INSTRUCCIONES_SERVIDOR.md` para evitar errores por falta de `SECRET_KEY` en el despliegue.

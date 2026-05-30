@@ -77,6 +77,11 @@ async def broadcast_status_loop():
                     ).count()
                     price = engine.exchange.get_current_price()
 
+                    floating_pnl = 0.0
+                    if price:
+                        open_buy_orders = db.query(GridOrder).filter(GridOrder.status == "OPEN", GridOrder.side == "BUY").all()
+                        floating_pnl = sum((price - o.price) * o.quantity for o in open_buy_orders)
+
                     data = {
                         "bot_running": engine.running,
                         "mode": state.mode if state else "SIMULATION",
@@ -85,6 +90,7 @@ async def broadcast_status_loop():
                         "total_profit_usdt": round(state.total_profit_usdt, 4) if state else 0,
                         "session_profit_usdt": round(getattr(state, 'session_profit_usdt', 0), 4) if state else 0,
                         "daily_profit_usdt": round(state.daily_profit_usdt, 4) if state else 0,
+                        "floating_pnl_usdt": round(floating_pnl, 4),
                         "total_cycles": state.total_cycles if state else 0,
                         "session_cycles": getattr(state, 'session_cycles', 0) if state else 0,
                         "open_orders_count": open_orders,
@@ -173,6 +179,11 @@ def get_status(db: Session = Depends(get_db), current_user: str = Depends(auth.g
     # Precio actual (reutilizamos el exchange del engine)
     price = engine.exchange.get_current_price()
 
+    floating_pnl = 0.0
+    if price:
+        open_buy_orders = db.query(GridOrder).filter(GridOrder.status == "OPEN", GridOrder.side == "BUY").all()
+        floating_pnl = sum((price - o.price) * o.quantity for o in open_buy_orders)
+
     return {
         "bot_running": engine.running,
         "mode": state.mode if state else "SIMULATION",
@@ -181,6 +192,7 @@ def get_status(db: Session = Depends(get_db), current_user: str = Depends(auth.g
         "total_profit_usdt": round(state.total_profit_usdt, 4) if state else 0,
         "session_profit_usdt": round(getattr(state, 'session_profit_usdt', 0), 4) if state else 0,
         "daily_profit_usdt": round(state.daily_profit_usdt, 4) if state else 0,
+        "floating_pnl_usdt": round(floating_pnl, 4),
         "total_cycles": state.total_cycles if state else 0,
         "session_cycles": getattr(state, 'session_cycles', 0) if state else 0,
         "open_orders_count": open_orders,
