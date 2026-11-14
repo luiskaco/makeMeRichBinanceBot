@@ -1,34 +1,76 @@
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Literal, Optional
 from jose import JWTError, jwt
 import bcrypt
+import secrets
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
 from db.database import get_db
 from db import models
 import os
 from dotenv import load_dotenv
-from pydantic import BaseModel
-
-# Modelos Pydantic para requests
-class ChangePasswordRequest(BaseModel):
-    old_password: str
-    new_password: str
+from pydantic import BaseModel, Field, field_validator
 
 # Cargar variables de entorno
 load_dotenv()
 
+# ── Validación de contraseñas ───────────────────────────────────────
+MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_BYTES = 72  # bcrypt no admite más de 72 bytes
+
+
+def validate_password_strength(password: str) -> str:
+    """Longitud mínima de 8 y máxima de 72 bytes (límite de bcrypt)."""
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres")
+    if len(password.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        raise ValueError(f"La contraseña no puede superar {MAX_PASSWORD_BYTES} bytes")
+    return password
+
+
+# Modelos Pydantic para requests
+class ChangePasswordRequest(BaseModel):
+    old_password: str = Field(max_length=128)
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def _check_new_password(cls, v: str) -> str:
+        return validate_password_strength(v)
+
+
+# ── SECRET_KEY: sin placeholder y con al menos 32 bytes ─────────────
+SECRET_KEY_PLACEHOLDERS = {"cambia_esta_clave_secreta_en_produccion"}
+MIN_SECRET_KEY_BYTES = 32
+
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
     raise ValueError("Falta SECRET_KEY en el entorno. No se puede iniciar el bot de forma segura.")
+if SECRET_KEY in SECRET_KEY_PLACEHOLDERS or len(SECRET_KEY.encode("utf-8")) < MIN_SECRET_KEY_BYTES:
+    raise ValueError(
+        "SECRET_KEY inválida: es el valor de la plantilla o tiene menos de 32 bytes. "
+        "Genera una con: python -c \"import secrets; print(secrets.token_urlsafe(48))\""
+    )
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 # 1 dia expira
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
 
 router = APIRouter()
+
+# Rate limiting por IP. Detrás de un reverse proxy, uvicorn debe arrancar con
+# --proxy-headers para que get_remote_address vea la IP real del cliente.
+limiter = Limiter(key_func=get_remote_address)
+
+# Archivo (permisos 600, ignorado por git) con la contraseña temporal del admin
+INITIAL_PASSWORD_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "admin_initial_password.txt")
+
+# Código que el frontend usa para saber que debe mostrar el cambio de contraseña
+PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED"
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     try:
@@ -38,6 +80,11 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
 
 def get_password_hash(password: str) -> str:
     return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+
+# Hash falso para igualar el tiempo de respuesta cuando el usuario no existe
+# (evita enumerar usuarios midiendo cuánto tarda el login).
+_DUMMY_HASH = get_password_hash("dummy-password-for-timing")
+
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
@@ -52,17 +99,39 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
 def create_admin_if_not_exists(db: Session):
     admin = db.query(models.User).filter(models.User.username == "admin").first()
     if not admin:
-        default_pw = os.getenv("ADMIN_DEFAULT_PASSWORD", "admin123")
-        hashed_pw = get_password_hash(default_pw)
+        initial_pw = os.getenv("ADMIN_PASSWORD", "")
+        try:
+            if initial_pw.strip().lower() == "admin123":
+                raise ValueError("contraseña débil conocida")
+            validate_password_strength(initial_pw)
+        except ValueError:
+            # Sin ADMIN_PASSWORD válida: se genera una aleatoria y se guarda en un archivo
+            # con permisos 600 (no en la consola, para que no quede en logs de systemd/Docker).
+            initial_pw = secrets.token_urlsafe(12)
+            fd = os.open(INITIAL_PASSWORD_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(initial_pw + "\n")
+            print(
+                "\n" + "=" * 64
+                + "\n  Usuario 'admin' creado sin ADMIN_PASSWORD válida."
+                + f"\n  Contraseña temporal guardada en: {INITIAL_PASSWORD_FILE}"
+                + "\n  Léela, entra y cámbiala: el archivo se borra al cambiarla."
+                + "\n" + "=" * 64 + "\n",
+                flush=True,
+            )
+        hashed_pw = get_password_hash(initial_pw)
         admin = models.User(username="admin", password_hash=hashed_pw, role=models.RoleEnum.admin, must_change_password=True)
         db.add(admin)
         db.commit()
         db.refresh(admin)
 
 @router.post("/api/login")
-def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+@limiter.limit("5/minute;30/hour")
+def login_for_access_token(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.username == form_data.username).first()
-    if not user or not verify_password(form_data.password, user.password_hash):
+    # Siempre se ejecuta un bcrypt, exista o no el usuario, para no filtrar su existencia por tiempo.
+    password_ok = verify_password(form_data.password, user.password_hash if user else _DUMMY_HASH)
+    if not user or not password_ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
@@ -85,7 +154,9 @@ def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(), db:
         "must_change_password": user.must_change_password
     }
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+def get_current_user_allow_pending(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+    """Valida el token SIN exigir que la contraseña ya haya sido cambiada.
+    Solo para change_password; el resto de endpoints usa get_current_user."""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -109,6 +180,20 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     if user is None:
         raise credentials_exception
     return user
+
+
+def get_current_user(user: models.User = Depends(get_current_user_allow_pending)):
+    """Usuario autenticado. Mientras must_change_password sea True, bloquea con 403."""
+    if user.must_change_password:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=PASSWORD_CHANGE_REQUIRED)
+    return user
+
+
+def verify_admin(current_user: models.User = Depends(get_current_user)):
+    if current_user.role != models.RoleEnum.admin:
+        raise HTTPException(status_code=403, detail="Solo administradores")
+    return current_user
+
 
 def verify_operator_or_admin(current_user: models.User = Depends(get_current_user)):
     if current_user.role not in [models.RoleEnum.admin, models.RoleEnum.operator]:
@@ -173,47 +258,68 @@ def logout(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
 
 @router.post("/api/users/change_password")
 def change_password(
-    payload: ChangePasswordRequest, 
-    current_user: models.User = Depends(get_current_user), 
+    payload: ChangePasswordRequest,
+    token: str = Depends(oauth2_scheme),
+    current_user: models.User = Depends(get_current_user_allow_pending),
     db: Session = Depends(get_db)
 ):
     if not verify_password(payload.old_password, current_user.password_hash):
         raise HTTPException(status_code=400, detail="Contraseña actual incorrecta")
-        
-    if len(payload.new_password) < 8:
-        raise HTTPException(status_code=400, detail="La nueva contraseña debe tener al menos 8 caracteres")
-        
+
+    if payload.new_password == payload.old_password:
+        raise HTTPException(status_code=400, detail="La nueva contraseña debe ser distinta de la actual")
+
     current_user.password_hash = get_password_hash(payload.new_password)
     current_user.must_change_password = False
     
+    # Se revoca el token usado (pudo obtenerse con la contraseña vieja) y se entrega uno nuevo.
+    try:
+        old_jti = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM]).get("jti")
+        if old_jti:
+            db.add(models.RevokedToken(jti=old_jti))
+    except JWTError:
+        pass
+    new_token = create_access_token(
+        data={"sub": current_user.username, "role": current_user.role.value},
+        expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
+
     new_log = models.AuditLog(user_id=current_user.id, action="CHANGE_PASSWORD", module="AUTH", severity="INFO")
     db.add(new_log)
     db.commit()
-    
-    return {"message": "Contraseña actualizada exitosamente"}
+
+    if current_user.username == "admin" and os.path.exists(INITIAL_PASSWORD_FILE):
+        try:
+            os.remove(INITIAL_PASSWORD_FILE)
+        except OSError:
+            pass
+
+    return {"message": "Contraseña actualizada exitosamente", "access_token": new_token, "token_type": "bearer"}
 
 @router.get("/api/users")
-def get_users(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != models.RoleEnum.admin:
-        raise HTTPException(status_code=403, detail="Solo administradores")
+def get_users(current_user: models.User = Depends(verify_admin), db: Session = Depends(get_db)):
     users = db.query(models.User).all()
     return [{"id": u.id, "username": u.username, "role": u.role.value} for u in users]
 
 class UserCreate(BaseModel):
-    username: str
+    username: str = Field(pattern=r"^[A-Za-z0-9_.-]{3,32}$")
     password: str
-    role: str
+    role: Literal["admin", "operator", "viewer"]
+
+    @field_validator("password")
+    @classmethod
+    def _check_password(cls, v: str) -> str:
+        return validate_password_strength(v)
 
 @router.post("/api/users")
-def create_user(data: UserCreate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != models.RoleEnum.admin:
-        raise HTTPException(status_code=403, detail="Solo administradores")
+def create_user(data: UserCreate, current_user: models.User = Depends(verify_admin), db: Session = Depends(get_db)):
     if db.query(models.User).filter(models.User.username == data.username).first():
         raise HTTPException(status_code=400, detail="Usuario ya existe")
     
     hashed_pw = get_password_hash(data.password)
-    enum_role = getattr(models.RoleEnum, data.role.lower(), models.RoleEnum.viewer)
-    new_u = models.User(username=data.username, password_hash=hashed_pw, role=enum_role)
+    enum_role = models.RoleEnum(data.role)
+    # El admin fija una contraseña inicial: el nuevo usuario debe cambiarla al entrar.
+    new_u = models.User(username=data.username, password_hash=hashed_pw, role=enum_role, must_change_password=True)
     db.add(new_u)
     
     new_log = models.AuditLog(user_id=current_user.id, action=f"CREAR_USUARIO_{data.username}", module="ADMIN", severity="CRITICAL")
@@ -222,9 +328,7 @@ def create_user(data: UserCreate, current_user: models.User = Depends(get_curren
     return {"status": "created"}
 
 @router.delete("/api/users/{user_id}")
-def delete_user(user_id: int, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != models.RoleEnum.admin:
-        raise HTTPException(status_code=403, detail="Solo administradores")
+def delete_user(user_id: int, current_user: models.User = Depends(verify_admin), db: Session = Depends(get_db)):
     u = db.query(models.User).filter(models.User.id == user_id).first()
     if u and u.username != 'admin': # Proteger al superadmin
         db.delete(u)
@@ -234,9 +338,10 @@ def delete_user(user_id: int, current_user: models.User = Depends(get_current_us
     return {"status": "deleted"}
 
 class ActivityEvent(BaseModel):
-    action: str
-    module: str = "FRONTEND"
-    severity: str = "INFO"
+    action: str = Field(min_length=1, max_length=200)
+    # Listas cerradas: el cliente no puede falsear módulos internos (AUTH/ADMIN) ni severidad CRITICAL.
+    module: Literal["FRONTEND", "BOT", "CONFIG"] = "FRONTEND"
+    severity: Literal["INFO", "WARNING"] = "INFO"
 
 @router.post("/api/activity")
 def log_user_activity(
@@ -247,7 +352,7 @@ def log_user_activity(
     """Registra eventos de actividad del usuario generados por el frontend."""
     new_log = models.AuditLog(
         user_id=current_user.id,
-        action=event.action[:200],
+        action=event.action,
         module=event.module,
         severity=event.severity
     )

@@ -74,3 +74,11 @@
 * **API/Persistencia**: WebSockets con Broadcaster y protección JWT implementados.
 * **UI**: Dashboard reactivo por WebSockets.
 * **Siguiente Paso Crítico**: Fase 7 (Seguridad Avanzada) o Fase 8 (Detección de Tendencia) según prioridad.
+
+## Auditoría de Seguridad (2026-11-13) 🔐
+- [x] C1, C2, A1–A4, M1–M5, B3 corregidos (ver `08_CHANGELOG.md`).
+- [ ] Revisar tu `backend/.env`: `SECRET_KEY` de 32+ bytes aleatorios (si no, el servidor no arranca) y renombrar `ADMIN_DEFAULT_PASSWORD` → `ADMIN_PASSWORD` si la usabas.
+- [ ] Rotar la contraseña de `admin` si alguna vez estuvo expuesta como `admin123` (el repo es público).
+- [ ] Montar reverse proxy con TLS en el servidor y cerrar el puerto 8000 en el firewall.
+- [ ] Añadir tests automáticos al repo (hoy no hay carpeta de tests; la verificación se hizo con un script fuera del repo).
+- [ ] Revocar/regenerar tokens existentes: el JWT dura 24 h y no hay revocación por cambio de contraseña.

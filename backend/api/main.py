@@ -6,15 +6,17 @@ import sys
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Annotated, Literal, Optional
 
 from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect, Query
 from fastapi.staticfiles import StaticFiles
 import asyncio
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 from dotenv import load_dotenv
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -128,8 +130,31 @@ async def lifespan(app: FastAPI):
     logger.info("👋 API cerrada.")
 
 
-app = FastAPI(title="Grid Trading Bot — Binance", version="1.0.0", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+# Documentación interactiva (/docs, /openapi.json) solo en desarrollo explícito.
+IS_DEVELOPMENT = os.getenv("ENVIRONMENT", "production").strip().lower() == "development"
+
+app = FastAPI(
+    title="Grid Trading Bot — Binance",
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url="/docs" if IS_DEVELOPMENT else None,
+    redoc_url="/redoc" if IS_DEVELOPMENT else None,
+    openapi_url="/openapi.json" if IS_DEVELOPMENT else None,
+)
+
+# Rate limiting (slowapi)
+app.state.limiter = auth.limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# CORS: el dashboard se sirve desde el mismo origen, así que por defecto no se
+# habilita ningún origen externo. ALLOWED_ORIGINS="https://mi-dominio.com,..." para añadirlos.
+ALLOWED_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip() and o.strip() != "*"]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 app.include_router(auth.router)
 
 # Servir frontend estático
@@ -146,19 +171,44 @@ def serve_dashboard():
 # SCHEMAS
 # ══════════════════════════════════════════════════════════════════════
 
+# Límites de validación del grid
+MAX_LEVELS = 200
+MAX_CAPITAL_USDT = 1_000_000
+MAX_PRICE = 10_000_000
+GridType = Literal["arithmetic", "geometric", "fibonacci"]
+# Pares permitidos: BTCUSDT + el par configurado en TRADING_PAIR + los de ALLOWED_PAIRS (separados por coma)
+ALLOWED_PAIRS = {"BTCUSDT", os.getenv("TRADING_PAIR", "BTCUSDT").strip().upper()} | {
+    p.strip().upper() for p in os.getenv("ALLOWED_PAIRS", "").split(",") if p.strip()
+}
+
+
+def check_pair(pair: str) -> str:
+    pair = pair.strip().upper()
+    if pair not in ALLOWED_PAIRS:
+        raise ValueError(f"Par no permitido. Permitidos: {', '.join(sorted(ALLOWED_PAIRS))}")
+    return pair
+
+
 class GridStartRequest(BaseModel):
-    lower: float
-    upper: float
-    levels: int = 10
-    capital: float
+    lower: float = Field(gt=0, le=MAX_PRICE)
+    upper: float = Field(gt=0, le=MAX_PRICE)
+    levels: int = Field(default=10, ge=2, le=MAX_LEVELS)
+    capital: float = Field(gt=0, le=MAX_CAPITAL_USDT)
     pair: str = "BTCUSDT"
-    grid_type: str = "arithmetic"  # arithmetic | geometric | fibonacci
-    stop_loss: Optional[float] = None
-    take_profit: Optional[float] = None
+    grid_type: GridType = "arithmetic"
+    stop_loss: Optional[float] = Field(default=None, gt=0, le=MAX_PRICE)
+    take_profit: Optional[float] = Field(default=None, gt=0, le=MAX_PRICE)
+
+    @model_validator(mode="after")
+    def _validate_grid(self):
+        if self.lower >= self.upper:
+            raise ValueError("El precio mínimo debe ser menor que el máximo")
+        self.pair = check_pair(self.pair)
+        return self
 
 
 class ModeRequest(BaseModel):
-    mode: str  # SIMULATION | REAL
+    mode: Literal["SIMULATION", "REAL"]
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -220,7 +270,9 @@ async def websocket_status(websocket: WebSocket, token: str = Query(...)):
     # Validar token
     with SessionLocal() as db:
         try:
-            auth.get_current_user(token=token, db=db)
+            ws_user = auth.get_current_user_allow_pending(token=token, db=db)
+            if ws_user.must_change_password:
+                raise HTTPException(status_code=403, detail=auth.PASSWORD_CHANGE_REQUIRED)
         except HTTPException:
             await websocket.close(code=1008)
             return
@@ -238,7 +290,7 @@ async def websocket_status(websocket: WebSocket, token: str = Query(...)):
 
 
 @app.post("/api/grid/start")
-def start_grid(req: GridStartRequest, db: Session = Depends(get_db), current_user: str = Depends(auth.get_current_user)):
+def start_grid(req: GridStartRequest, db: Session = Depends(get_db), current_user=Depends(auth.verify_operator_or_admin)):
     """Inicia el bot con la configuración de grid especificada."""
     if engine.running:
         raise HTTPException(400, detail="El bot ya está corriendo. Detenlo primero.")
@@ -248,6 +300,8 @@ def start_grid(req: GridStartRequest, db: Session = Depends(get_db), current_use
     try:
         # Validación de seguridad para SL y TP usando el exchange global
         current_p = engine.exchange.get_current_price()
+        if not current_p:
+            raise HTTPException(503, detail="Precio de mercado no disponible. Reintenta en unos segundos.")
         
         if req.stop_loss and current_p <= req.stop_loss:
             raise HTTPException(400, detail=f"El Stop Loss (${req.stop_loss}) no puede estar por encima del precio actual (${current_p}). El bot se cerraría de inmediato.")
@@ -269,12 +323,18 @@ def start_grid(req: GridStartRequest, db: Session = Depends(get_db), current_use
             state.status = "RUNNING"
             db.commit()
         return {"ok": True, "message": f"Grid iniciado: ${req.lower:,.0f} → ${req.upper:,.0f}"}
-    except Exception as e:
-        raise HTTPException(500, detail=str(e))
+    except HTTPException:
+        raise
+    except ValueError as e:
+        logger.warning(f"Configuración de grid rechazada: {e}")
+        raise HTTPException(400, detail="Configuración de grid inválida.")
+    except Exception:
+        logger.exception("Error iniciando el grid")
+        raise HTTPException(500, detail="Error interno al iniciar el grid.")
 
 
 @app.post("/api/grid/stop")
-def stop_grid(db: Session = Depends(get_db), current_user: str = Depends(auth.get_current_user)):
+def stop_grid(db: Session = Depends(get_db), current_user=Depends(auth.verify_operator_or_admin)):
     """Detiene el bot y cancela todas las órdenes."""
     engine.stop()
     state = db.query(BotState).first()
@@ -285,17 +345,15 @@ def stop_grid(db: Session = Depends(get_db), current_user: str = Depends(auth.ge
 
 
 @app.post("/api/grid/emergency-stop")
-def emergency_stop(current_user: str = Depends(auth.get_current_user)):
+def emergency_stop(current_user=Depends(auth.verify_operator_or_admin)):
     """Para el bot inmediatamente (panic button)."""
     engine.emergency_stop()
     return {"ok": True, "message": "🚨 Emergency stop ejecutado."}
 
 
 @app.post("/api/mode")
-def switch_mode(req: ModeRequest, db: Session = Depends(get_db), current_user: str = Depends(auth.get_current_user)):
-    """Cambia el modo SIMULATION ↔ REAL."""
-    if req.mode not in ("SIMULATION", "REAL"):
-        raise HTTPException(400, detail="Modo inválido. Usa SIMULATION o REAL.")
+def switch_mode(req: ModeRequest, db: Session = Depends(get_db), current_user=Depends(auth.verify_admin)):
+    """Cambia el modo SIMULATION ↔ REAL (solo admin)."""
     if engine.running:
         raise HTTPException(400, detail="Detén el bot antes de cambiar el modo.")
     engine.set_mode(req.mode)
@@ -330,14 +388,27 @@ def get_orders(limit: int = 50, db: Session = Depends(get_db), current_user: str
 
 
 @app.get("/api/grid/preview")
-def preview_grid(lower: float, upper: float, levels: int = 10, capital: float = 100, pair: str = "BTCUSDT", grid_type: str = "arithmetic"):
-    """Vista previa del grid antes de iniciarlo (sin autenticación)."""
+def preview_grid(
+    lower: Annotated[float, Query(gt=0, le=MAX_PRICE)],
+    upper: Annotated[float, Query(gt=0, le=MAX_PRICE)],
+    levels: Annotated[int, Query(ge=2, le=MAX_LEVELS)] = 10,
+    capital: Annotated[float, Query(gt=0, le=MAX_CAPITAL_USDT)] = 100,
+    pair: str = "BTCUSDT",
+    grid_type: GridType = "arithmetic",
+    current_user=Depends(auth.get_current_user),
+):
+    """Vista previa del grid antes de iniciarlo (requiere autenticación)."""
     try:
+        pair = check_pair(pair)
         calc = GridCalculator(lower, upper, levels, capital, pair, grid_type)
         price = engine.exchange.get_current_price() or (lower + upper) / 2
         return calc.build_grid_summary(price)
-    except Exception as e:
-        raise HTTPException(400, detail=str(e))
+    except ValueError as e:
+        logger.warning(f"Preview de grid rechazado: {e}")
+        raise HTTPException(400, detail="Parámetros de grid inválidos.")
+    except Exception:
+        logger.exception("Error en preview del grid")
+        raise HTTPException(500, detail="Error interno al calcular la vista previa.")
 
 
 @app.get("/api/analytics")

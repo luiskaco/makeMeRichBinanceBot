@@ -14,6 +14,9 @@ backend/grid_bot.db
 .vscode/
 .idea/
 
+# Contraseña temporal del admin (generada en el primer arranque)
+backend/admin_initial_password.txt
+
 # OS
 .DS_Store
 Thumbs.db

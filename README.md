@@ -32,11 +32,13 @@ Un bot de Grid Trading automatizado para Binance con una interfaz de usuario pre
 4. **Ejecución:**
    ```bash
    cd backend
-   python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
+   python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
    ```
-5. **Acceso:** Entra a `http://localhost:8000`. 
+   Antes de arrancar, define en `.env` una `SECRET_KEY` aleatoria de al menos 32 bytes (el servidor no arranca sin ella).
+5. **Acceso:** Entra a `http://localhost:8000`.
    - **Usuario:** `admin`
-   - **Password:** `admin123` (por defecto)
+   - **Contraseña inicial:** la que pongas en `ADMIN_PASSWORD` del `.env`. Si la dejas vacía, se genera una aleatoria y se guarda en `backend/admin_initial_password.txt` (permisos 600; se borra al cambiarla).
+   - En el primer login el sistema te obliga a cambiarla.
 
 ## 📂 Estructura del Proyecto
 - `/backend/api`: Endpoints de FastAPI y lógica de autenticación.

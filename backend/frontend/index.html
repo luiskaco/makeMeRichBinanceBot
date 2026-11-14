@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+<script src="/static/lightweight-charts-4.2.1.standalone.production.js"></script>
 <style>
   :root {
     --bg-dark: #0f172a;
@@ -266,20 +266,20 @@
   .badge-cancelled { background: rgba(255, 255, 255, 0.05); color: var(--text-secondary); border: 1px solid rgba(255, 255, 255, 0.1); }
 
   /* Login & Guide Overlays */
-  #login-overlay, #guide-overlay {
+  #login-overlay, #guide-overlay, #pw-overlay {
     position: fixed; top: 0; left: 0; width: 100%; height: 100%;
     background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(40px);
     display: flex; align-items: center; justify-content: center; z-index: 10000;
     opacity: 1; transition: opacity 250ms var(--ease-out);
   }
-  #login-overlay.hidden, #guide-overlay.hidden {
+  #login-overlay.hidden, #guide-overlay.hidden, #pw-overlay.hidden {
     opacity: 0; pointer-events: none;
   }
-  #login-overlay .login-card, #guide-overlay .glass-panel {
+  #login-overlay .login-card, #pw-overlay .login-card, #guide-overlay .glass-panel {
     transition: transform 300ms var(--ease-out);
     transform: scale(1);
   }
-  #login-overlay.hidden .login-card, #guide-overlay.hidden .glass-panel {
+  #login-overlay.hidden .login-card, #pw-overlay.hidden .login-card, #guide-overlay.hidden .glass-panel {
     transform: scale(0.95);
   }
   .login-card {
@@ -471,6 +471,28 @@
       <input type="password" id="login-pass" class="input-field" placeholder="••••••••">
     </div>
     <button class="btn btn-primary" id="btn-login" style="width: 100%;" onclick="performLogin()">Entrar al Sistema</button>
+  </div>
+</div>
+
+<div id="pw-overlay" class="hidden" style="z-index: 10001;">
+  <div class="glass-panel login-card" role="dialog" aria-modal="true" aria-labelledby="pw-title">
+    <div class="brand-logo" style="margin: 0 auto 20px;">G</div>
+    <h2 id="pw-title" style="margin-bottom: 10px;">Cambia tu contraseña</h2>
+    <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Por seguridad, debes elegir una contraseña nueva antes de continuar.</p>
+    <div class="input-wrapper" style="text-align: left; margin-bottom: 16px;">
+      <label for="pw-old">Contraseña actual</label>
+      <input type="password" id="pw-old" class="input-field" autocomplete="current-password">
+    </div>
+    <div class="input-wrapper" style="text-align: left; margin-bottom: 16px;">
+      <label for="pw-new">Contraseña nueva (mínimo 8 caracteres)</label>
+      <input type="password" id="pw-new" class="input-field" autocomplete="new-password">
+    </div>
+    <div class="input-wrapper" style="text-align: left; margin-bottom: 24px;">
+      <label for="pw-new2">Repite la contraseña nueva</label>
+      <input type="password" id="pw-new2" class="input-field" autocomplete="new-password">
+    </div>
+    <button class="btn btn-primary" id="btn-pw" style="width: 100%;" onclick="performChangePassword()">Guardar contraseña</button>
+    <button class="btn" style="width: 100%; margin-top: 10px;" onclick="performLogout()">Cerrar sesión</button>
   </div>
 </div>
 
@@ -849,6 +871,15 @@ async function apiFetch(path, options = {}) {
       showLogin(true);
       return null;
     }
+
+    // El servidor bloquea todo (403) hasta que el usuario cambie su contraseña inicial
+    if (r.status === 403) {
+      const body = await r.clone().json().catch(() => null);
+      if (body && body.detail === 'PASSWORD_CHANGE_REQUIRED') {
+        showChangePassword(true);
+        return null;
+      }
+    }
     
     return r.json();
   } catch(e) { return null; }
@@ -876,11 +907,17 @@ async function performLogin() {
     if (r.ok && d.access_token) {
       localStorage.setItem('bot_token', d.access_token);
       showLogin(false);
-      loadStatus();
-      loadOrders();
-      toast('Sesión iniciada correctamente');
+      if (d.must_change_password) {
+        showChangePassword(true);
+        toast('Debes cambiar tu contraseña para continuar', 'info');
+      } else {
+        startDashboard();
+        toast('Sesión iniciada correctamente');
+      }
+    } else if (r.status === 429) {
+      toast('Demasiados intentos. Espera un minuto antes de reintentar.', 'error');
     } else {
-      toast(d.detail || 'Error de autenticación', 'error');
+      toast(errorText(d, 'Error de autenticación'), 'error');
     }
   } catch(e) {
     toast('Error de conexión con el servidor', 'error');
@@ -902,6 +939,51 @@ function showLogin(show) {
   else overlay.classList.add('hidden');
 }
 
+// Convierte el 'detail' de FastAPI (texto o lista de errores de validación) en un mensaje legible
+function errorText(d, fallback) {
+  if (!d || !d.detail) return fallback;
+  if (Array.isArray(d.detail)) return d.detail[0]?.msg?.replace(/^Value error, /, '') || fallback;
+  return String(d.detail);
+}
+
+function showChangePassword(show) {
+  const overlay = document.getElementById('pw-overlay');
+  if (show) overlay.classList.remove('hidden');
+  else overlay.classList.add('hidden');
+}
+
+async function performChangePassword() {
+  const oldPw = document.getElementById('pw-old').value;
+  const newPw = document.getElementById('pw-new').value;
+  const newPw2 = document.getElementById('pw-new2').value;
+  if (newPw.length < 8) { toast('La contraseña nueva debe tener al menos 8 caracteres', 'error'); return; }
+  if (newPw !== newPw2) { toast('Las contraseñas nuevas no coinciden', 'error'); return; }
+
+  const btn = document.getElementById('btn-pw');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/users/change_password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('bot_token')}` },
+      body: JSON.stringify({ old_password: oldPw, new_password: newPw })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) {
+      ['pw-old', 'pw-new', 'pw-new2'].forEach(id => { document.getElementById(id).value = ''; });
+      if (d.access_token) localStorage.setItem('bot_token', d.access_token);
+      showChangePassword(false);
+      toast('Contraseña actualizada');
+      startDashboard();
+    } else {
+      toast(errorText(d, 'No se pudo cambiar la contraseña'), 'error');
+    }
+  } catch (e) {
+    toast('Error de conexión con el servidor', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 async function performLogout() {
   try {
     await apiFetch('/api/logout', { method: 'POST' });
@@ -909,6 +991,7 @@ async function performLogout() {
     console.error("Error during logout", e);
   }
   localStorage.removeItem('bot_token');
+  showChangePassword(false);
   showLogin(true);
   toast('Sesión cerrada correctamente', 'info');
 }
@@ -1196,7 +1279,7 @@ async function startBot() {
   });
   
   if (d?.ok) toast('Estrategia iniciada correctamente.');
-  else toast(d?.detail || 'Error al iniciar.', 'error');
+  else toast(errorText(d, 'Error al iniciar.'), 'error');
   await loadStatus();
 }
 
@@ -1218,6 +1301,7 @@ async function switchMode(mode) {
   if (mode === 'REAL' && !confirm('¿Estás seguro de pasar a modo REAL? Se usarán fondos reales.')) return;
   const d = await apiFetch('/api/mode', { method: 'POST', body: JSON.stringify({ mode }) });
   if (d?.ok) toast(`Modo cambiado a ${mode}`);
+  else if (d?.detail) toast(errorText(d, 'No se pudo cambiar el modo.'), 'error');
   await loadStatus();
 }
 
@@ -1397,9 +1481,10 @@ async function loadAnalytics() {
   }
 }
 
-if (!localStorage.getItem('bot_token')) {
-  showLogin(true);
-} else {
+let dashboardStarted = false;
+function startDashboard() {
+  if (dashboardStarted) { loadStatus(); loadOrders(); return; }
+  dashboardStarted = true;
   initChart();
   initAnalyticsCharts();
   loadStatus(); // Initial load via HTTP
@@ -1408,6 +1493,12 @@ if (!localStorage.getItem('bot_token')) {
   loadAnalytics();
   setInterval(loadOrders, 10000);
   setInterval(loadAnalytics, 30000);
+}
+
+if (!localStorage.getItem('bot_token')) {
+  showLogin(true);
+} else {
+  startDashboard();
 }
 </script>
 </body>

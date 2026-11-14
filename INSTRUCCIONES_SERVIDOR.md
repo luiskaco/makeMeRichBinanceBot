@@ -62,7 +62,12 @@ Antes de arrancar el bot por primera vez o si ves un error de `SECRET_KEY`, debe
    ```bash
    nano .env
    ```
-4. Asegúrate de que `SECRET_KEY` tenga un valor seguro (puedes usar una cadena larga aleatoria).
+4. Define `SECRET_KEY` con un valor aleatorio de **al menos 32 bytes**. El servidor no arranca si está vacía, si es el valor de la plantilla o si es corta. Para generarla:
+   ```bash
+   python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
+5. `ADMIN_PASSWORD` (opcional): contraseña inicial del usuario `admin`. Si la dejas vacía, se genera una aleatoria y se guarda en `backend/admin_initial_password.txt` (permisos 600; se borra sola al cambiarla). Si la pierdes antes de entrar, borra `grid_bot.db` y reinicia para regenerarla. En ambos casos el sistema te obliga a cambiarla en el primer login.
+6. `ALLOWED_ORIGINS` (opcional): orígenes CORS permitidos, separados por coma. Vacío = solo mismo origen (recomendado).
 
 ---
 
@@ -80,9 +85,32 @@ source venv/bin/activate
 # 2. Entrar al backend
 cd backend
 
-# 3. Lanzar el servidor
-uvicorn api.main:app --host 0.0.0.0 --port 8000
+# 3. Lanzar el servidor (solo escucha en local; el acceso externo va por el reverse proxy)
+uvicorn api.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips=127.0.0.1
 ```
+
+### 🔒 Acceso externo: reverse proxy con TLS (obligatorio)
+
+**No expongas `0.0.0.0:8000` directamente a internet.** El tráfico iría sin cifrar: el token de sesión y la contraseña viajarían en texto plano. Publica el bot detrás de un reverse proxy con HTTPS y deja uvicorn solo en `127.0.0.1`.
+
+Ejemplo con Caddy (obtiene y renueva el certificado solo). Instalación: `sudo apt install caddy`. Edita `/etc/caddy/Caddyfile`:
+
+```
+bot.tu-dominio.com {
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+```bash
+sudo systemctl reload caddy
+```
+
+Con Nginx, el equivalente es un `server` con `listen 443 ssl` y `proxy_pass http://127.0.0.1:8000;`, más las cabeceras `X-Forwarded-For` y `Upgrade`/`Connection` (el dashboard usa WebSocket en `/api/ws/status`).
+
+Notas:
+- `--proxy-headers --forwarded-allow-ips=127.0.0.1` hace que el límite de intentos de login (5/minuto por IP) vea la IP real del cliente y no la del proxy.
+- En el firewall de la nube (GCP) abre solo los puertos 80/443, no el 8000.
+- Si no tienes dominio, accede por túnel SSH: `ssh -L 8000:127.0.0.1:8000 usuario@servidor` y abre `http://localhost:8000`.
 
 *Si ves un `(venv)` al inicio de tu línea de comandos, lo hiciste bien.*
 
@@ -189,7 +217,7 @@ instalar screen: sudo apt install screen
 1. Entra a la sesión: `screen -r bot`
 2. Detén el bot: Presiona `Ctrl + C`.
 3. Haz tus cambios (ej: `git pull`).
-4. Vuelve a arrancar: `uvicorn api.main:app --host 0.0.0.0 --port 8000`
+4. Vuelve a arrancar: `uvicorn api.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips=127.0.0.1`
 5. Sal de la sesión: `Ctrl + A` y luego `D`.
 
 ### Cómo cerrar la sesión definitivamente

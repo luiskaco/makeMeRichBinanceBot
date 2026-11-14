@@ -1,5 +1,21 @@
 # 08_CHANGELOG - Registro de Cambios
 
+## [2026-11-13] - Auditoría de seguridad: correcciones
+
+### Seguridad
+
+- **Contraseña admin (C1):** se unificó la variable a `ADMIN_PASSWORD`. Sin valor válido (o con `admin123`) se genera una aleatoria guardada en `backend/admin_initial_password.txt` (permisos 600, ignorado por git, se borra al cambiarla); no se imprime en los logs. Se quitó `admin/admin123` del README.
+- **Cambio de contraseña obligatorio (C1):** el servidor responde 403 a todo salvo logout y change_password mientras `must_change_password` sea True (incluido el WebSocket). El dashboard tiene un modal para cambiarla. Los usuarios creados por el admin también deben cambiarla al entrar.
+- **Login (C1):** rate limiting real con slowapi (5/min y 30/h por IP) y bcrypt contra hash falso cuando el usuario no existe.
+- **SECRET_KEY (C2):** el servidor no arranca si es el placeholder de la plantilla o tiene menos de 32 bytes. `deploy_gcp.sh` genera una al crear el `.env`.
+- **Roles (A1):** start, stop y emergency-stop exigen operator o admin; `/api/mode` solo admin.
+- **Validación (A2/A3/M4):** límites en capital, niveles (máx. 200), precios y SL/TP; `grid_type`, modo y rol con listas cerradas; whitelist de pares (`ALLOWED_PAIRS`); `/api/grid/preview` exige login; `/api/activity` con módulos/severidad permitidos y largo máximo; usuarios con nombre validado y contraseña de 8 a 72 bytes.
+- **Errores y docs (M5):** ya no se devuelve `str(e)` al cliente (se registra en el log) y `/docs`, `/redoc` y `/openapi.json` quedan apagados salvo `ENVIRONMENT=development`. Se corrigió que los 400 de SL/TP salían como 500.
+- **CORS (M1):** sin `*`; solo los orígenes de `ALLOWED_ORIGINS` (vacío = mismo origen).
+- **Dependencias (M2/M3):** `python-multipart` 0.0.27 → 0.0.31; el gráfico carga una copia local de lightweight-charts 4.2.1 en vez de unpkg.
+- **Repo (B3):** se dejaron de versionar los `__pycache__`.
+- **Despliegue (A4):** docs y script arrancan uvicorn en `127.0.0.1` y documentan reverse proxy con TLS.
+
 ## [2026-05-30] - Educación UX y Tooltips (Guía para No-Traders)
 
 ### Añadido
